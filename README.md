@@ -10,7 +10,7 @@ A comprehensive Home Assistant integration for Verizon FiOS CR1000A and CE1000A 
 ## Installation
 
 ### HACS (Recommended)
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?repository=https%3A%2F%2Fgithub.com%2Fskircr115%2Fha-verizonFiOS&owner=skircr115&category=Integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=skircr115&repository=ha-verizonFiOS)
 
 1. Open HACS in Home Assistant
 2. Go to "Integrations"
@@ -48,9 +48,9 @@ If your router's IP address changes (e.g. after a network reconfiguration) or yo
 3. Update the Router URL, username, and/or password
 4. Click **Submit** — the integration validates the new connection before saving
 
-If the connection test passes, the integration reloads automatically with the new settings. No Home Assistant restart is required. If the test fails, the form stays open with an error so you can correct the details before saving.
+If the connection test passes, the integration reloads automatically with the new settings. No Home Assistant restart is required. If the test fails, the form stays open with an error so you can correct it before retrying.
 
-> **Note on extenders:** Extender discovery is automatic — the integration finds CE1000A units from the router's topology data. Updating the router URL is all that's needed; there is no separate extender URL to configure.
+> **Note on extenders:** Extender discovery is automatic — the integration finds CE1000A units from the router's topology data. Updating the router URL is all that's needed; there is no separate extender setup.
 
 ### Supported Routers
 
@@ -89,11 +89,11 @@ The integration updates every **4 hours** by default to avoid overloading the ro
 This integration uses reverse-engineered Verizon router authentication:
 - Custom "ArcMD5" hashing (MD5 → SHA512)
 - Dynamic token-based password hashing
-- Secure session management with cookies
+- Session cookie obtained at login and used for that update's requests
 
 ### Connection Management
 
-- ✅ Proper connection cleanup after each update
+- ✅ HTTP connections are closed after each update
 - ✅ No unclosed connection warnings
 - ✅ Efficient resource management
 - ✅ Automatic error recovery
@@ -107,9 +107,10 @@ The integration fetches data from:
 ### Privacy & Security
 
 - ✅ All communication is local (no cloud required)
-- ✅ Passwords are never stored in plain text
-- ✅ Uses HTTPS with the router
 - ✅ Read-only operations (doesn't change router settings)
+- ⚠️ **Your router admin password is stored in Home Assistant's config entry** (`.storage/core.config_entries`), in plain text like other integration credentials. It is saved again in the entry's options if you change it via **Configure**. Anyone with access to your Home Assistant configuration folder or backups can read it, so protect them accordingly.
+- ⚠️ **TLS certificate verification is disabled.** Requests use HTTPS, but the router's certificate is self-signed, so the integration does not verify it. This is a common tradeoff for local routers, but it means the connection is encrypted without proof that you are talking to your router. Use it only on a network you trust.
+- ⚠️ Debug logs can contain details about your setup. Review them before posting them publicly.
 
 ## Troubleshooting
 
@@ -122,7 +123,7 @@ The integration fetches data from:
 
 ### Router IP Changed
 
-If your router's IP address changed and the integration is showing unavailable sensors, use **Configure** (see [Updating Credentials or Router IP After Installation](#updating-credentials-or-router-ip-after-installation)) to update the URL without losing your history or automations.
+If your router's IP address changed and the integration is showing unavailable sensors, use **Configure** (see [Updating Credentials or Router IP After Installation](#updating-credentials-or-router-ip-after-installation)) to update it rather than removing and re-adding the integration.
 
 ### Missing Sensors
 
@@ -144,14 +145,14 @@ logger:
 ## Changelog
 
 ### v1.2.3 (2026-10-07) - Current Release
-- ✅ Fixed device-list and Wi-Fi sensors (`*_active_devices`, `*_total_known_devices`, per-band device counts, 2g/5g signal, SNR, retries, errors, link rate) going unavailable when `cgi_basic.js` / `cgi_owl.js` contain a byte that isn't valid UTF-8 (typically a client device name) — router responses are now decoded leniently, so one bad byte costs at most one replacement character in a name instead of discarding the whole payload (#21)
-- ✅ A failure to fetch `cgi_owl.js` is now logged at WARNING (a missing endpoint, HTTP non-200, stays at debug since not all routers expose it) — previously it was debug-only while the coordinator still reported a successful update
+- ✅ Fixed device-list and Wi-Fi sensors (`*_active_devices`, `*_total_known_devices`, per-band device counts, 2g/5g signal, SNR, retries, errors, link rate) going unavailable when `cgi_basic.js` was missing or failed to decode
+- ✅ A failure to fetch `cgi_owl.js` is now logged at WARNING (a missing endpoint, HTTP non-200, stays at debug since not all routers expose it) — previously it was debug-only while the coordinator still reported success
 - ℹ️ May also explain intermittent missing Wi-Fi data like #17, though that report was never confirmed to be the same cause
 - ℹ️ No breaking changes — all entity IDs, sensor names, and existing configuration entries remain the same
 
 ### v1.2.2 (2026-09-08)
-- ✅ Fixed deprecated `via_device` usage in extender `DeviceInfo` — extenders now link to the router via the resolved `via_device_id` instead of an identifiers tuple, per Home Assistant's device registry deprecation (removal targeted for HA 2027.8.0). On some recent HA cores this deprecation is enforced as a hard error for the sensor platform specifically, which could prevent extender sensors from being added at all; this release resolves that.
-- ✅ Fixed deprecated `device_registry.async_get_device(identifiers=...)` lookup used to resolve the router's `via_device_id` — replaced with the purpose-built `async_get_device_id_by_identifier()` helper, since device identifiers are no longer guaranteed unique across config entries.
+- ✅ Fixed deprecated `via_device` usage in extender `DeviceInfo` — extenders now link to the router via the resolved `via_device_id` instead of an identifiers tuple, per Home Assistant's deprecation guidance
+- ✅ Fixed deprecated `device_registry.async_get_device(identifiers=...)` lookup used to resolve the router's `via_device_id` — replaced with the purpose-built `async_get_device_id_by_identifier()` helper
 - 🧹 Removed unused, dead `_get_device_info()` helper in `sensor.py` (never called; used the same deprecated pattern)
 - ⚠️ **Minimum Home Assistant version raised to 2026.9.0** — required for the `async_get_device_id_by_identifier()` helper used above
 - ℹ️ No other breaking changes — all entity IDs, sensor names, and existing configuration entries remain the same
@@ -191,7 +192,7 @@ logger:
 ### v1.0.7 (2025-11-29)
 - 🎨 Improved sensor naming consistency
 - ✅ Time sensors now show units: "Uptime (hours)", "Uptime (days)"
-- ✅ Quality metrics use clearer format: "2G Signal (Avg)" instead of "2G Avg Signal"
+- ✅ Quality metrics now show clearer format: "2G Signal (Avg)" instead of "2G Avg Signal"
 - ✅ Device counts simplified: "2.4G Main Devices" instead of "2.4G Main SSID Devices"
 - ✅ Aggregate sensors consistent: "WiFi All Devices" instead of "Total WiFi Devices"
 - ✅ WiFi standards properly formatted: "WiFi 4 Devices" instead of "Devices: Wifi 4"
@@ -203,7 +204,7 @@ logger:
 - 🔧 Fixed aggregate sensor calculations (5G and 6G now include backhaul)
 
 ### v1.0.5 (2025-11-28)
-- 🔧 Fixed unit of measurement for data_rate sensors (Mbps → Mbit/s)
+- 🔧 Fixed unit of measurement from Mbps → Mbit/s for data_rate sensors
 - ✅ Resolved Home Assistant unit validation warnings
 
 ---
