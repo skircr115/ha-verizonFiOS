@@ -109,7 +109,9 @@ def _process_router_data(data: dict[str, Any]) -> dict[str, dict]:
         }
 
         # Total devices
-        total_devices = sum(int(node.get("sta_num", 0)) for node in topology["nodes"])
+        total_devices = sum(
+            _to_int(node.get("sta_num")) or 0 for node in topology["nodes"]
+        )
         sensors["router_total_connected_devices"] = {
             "name": "Total Connected Devices",
             "value": total_devices,
@@ -137,144 +139,161 @@ def _process_router_data(data: dict[str, Any]) -> dict[str, dict]:
     return sensors
 
 
+def _to_int(value: Any) -> int | None:
+    """Return value as an int, or None if it is missing or not numeric.
+
+    Accepts ints, floats and numeric strings with an optional unit suffix
+    ("-45dBm", "866 Mbps"). Missing fields must not become a fake 0.
+    """
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, str):
+        match = _LEADING_NUMBER.match(value.strip())
+        if match:
+            return int(float(match.group(0)))
+    return None
+
+
+_LEADING_NUMBER = re.compile(r"^-?\d+(?:\.\d+)?")
+
+
+def _metric(
+    name: str,
+    value: Any,
+    unit: str | None,
+    device_class: str | None,
+    icon: str,
+    device_key: str,
+) -> dict[str, Any]:
+    """Build a numeric measurement sensor definition."""
+    return {
+        "name": name,
+        "value": value,
+        "unit": unit,
+        "device_class": device_class,
+        "state_class": SensorStateClass.MEASUREMENT,
+        "icon": icon,
+        "device_key": device_key,
+    }
+
+
 def _process_node_metrics(
     sensors: dict, node: dict, prefix: str, device_key: str
 ) -> None:
-    """Process metrics for a node (router or extender)."""
-    # Uptime
-    uptime_seconds = int(node.get("uptime", 0))
-    sensors[f"{prefix}_uptime_hours"] = {
-        "name": "Uptime (hours)",
-        "value": uptime_seconds // 3600,
-        "unit": "h",
-        "device_class": "duration",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:clock-outline",
-        "device_key": device_key,
-    }
+    """Process metrics for a node (router or extender).
 
-    sensors[f"{prefix}_uptime_days"] = {
-        "name": "Uptime (days)",
-        "value": round(uptime_seconds / 86400, 1),
-        "unit": "d",
-        "device_class": "duration",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:calendar-clock",
-        "device_key": device_key,
-    }
+    A sensor is only created when the router reports the field. Routers or
+    firmware that omit a field (e.g. no temperature) get no sensor for it,
+    instead of one that reads a made-up 0.
+    """
+    uptime_seconds = _to_int(node.get("uptime"))
+    if uptime_seconds is not None:
+        sensors[f"{prefix}_uptime_hours"] = _metric(
+            "Uptime (hours)",
+            uptime_seconds // 3600,
+            "h",
+            "duration",
+            "mdi:clock-outline",
+            device_key,
+        )
+        sensors[f"{prefix}_uptime_days"] = _metric(
+            "Uptime (days)",
+            round(uptime_seconds / 86400, 1),
+            "d",
+            "duration",
+            "mdi:calendar-clock",
+            device_key,
+        )
 
     # CPU metrics
-    cpu_user = int(node.get("cpuU", 0))
-    cpu_system = int(node.get("cpuS", 0))
-    cpu_idle = int(node.get("cpuI", 0))
+    cpu_user = _to_int(node.get("cpuU"))
+    cpu_system = _to_int(node.get("cpuS"))
+    cpu_idle = _to_int(node.get("cpuI"))
 
-    sensors[f"{prefix}_cpu_usage"] = {
-        "name": "CPU Usage",
-        "value": cpu_user + cpu_system,
-        "unit": "%",
-        "device_class": None,
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:chip",
-        "device_key": device_key,
-    }
-
-    sensors[f"{prefix}_cpu_user"] = {
-        "name": "CPU User",
-        "value": cpu_user,
-        "unit": "%",
-        "device_class": None,
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:chip",
-        "device_key": device_key,
-    }
-
-    sensors[f"{prefix}_cpu_system"] = {
-        "name": "CPU System",
-        "value": cpu_system,
-        "unit": "%",
-        "device_class": None,
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:chip",
-        "device_key": device_key,
-    }
-
-    sensors[f"{prefix}_cpu_idle"] = {
-        "name": "CPU Idle",
-        "value": cpu_idle,
-        "unit": "%",
-        "device_class": None,
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:chip",
-        "device_key": device_key,
-    }
+    if cpu_user is not None and cpu_system is not None:
+        sensors[f"{prefix}_cpu_usage"] = _metric(
+            "CPU Usage", cpu_user + cpu_system, "%", None, "mdi:chip", device_key
+        )
+    if cpu_user is not None:
+        sensors[f"{prefix}_cpu_user"] = _metric(
+            "CPU User", cpu_user, "%", None, "mdi:chip", device_key
+        )
+    if cpu_system is not None:
+        sensors[f"{prefix}_cpu_system"] = _metric(
+            "CPU System", cpu_system, "%", None, "mdi:chip", device_key
+        )
+    if cpu_idle is not None:
+        sensors[f"{prefix}_cpu_idle"] = _metric(
+            "CPU Idle", cpu_idle, "%", None, "mdi:chip", device_key
+        )
 
     # Temperature
-    sensors[f"{prefix}_temperature"] = {
-        "name": "Temperature",
-        "value": int(node.get("cpuT", 0)),
-        "unit": "°C",
-        "device_class": "temperature",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:thermometer",
-        "device_key": device_key,
-    }
+    temperature = _to_int(node.get("cpuT"))
+    if temperature is not None:
+        sensors[f"{prefix}_temperature"] = _metric(
+            "Temperature",
+            temperature,
+            "°C",
+            "temperature",
+            "mdi:thermometer",
+            device_key,
+        )
 
     # Memory
-    mem_total = int(node.get("memT", 0))
-    mem_used = int(node.get("memU", 0))
-    mem_free = int(node.get("memF", 0))
+    mem_total = _to_int(node.get("memT"))
+    mem_used = _to_int(node.get("memU"))
+    mem_free = _to_int(node.get("memF"))
 
-    if mem_total > 0:
-        sensors[f"{prefix}_memory_usage_pct"] = {
-            "name": "Memory Usage",
-            "value": round((mem_used / mem_total * 100), 1),
-            "unit": "%",
-            "device_class": None,
-            "state_class": SensorStateClass.MEASUREMENT,
-            "icon": "mdi:memory",
-            "device_key": device_key,
-        }
-
-    sensors[f"{prefix}_memory_used_mb"] = {
-        "name": "Memory Used",
-        "value": round(mem_used / 1024, 1),
-        "unit": "MB",
-        "device_class": "data_size",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:memory",
-        "device_key": device_key,
-    }
-
-    sensors[f"{prefix}_memory_free_mb"] = {
-        "name": "Memory Free",
-        "value": round(mem_free / 1024, 1),
-        "unit": "MB",
-        "device_class": "data_size",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:memory",
-        "device_key": device_key,
-    }
-
-    sensors[f"{prefix}_memory_total_mb"] = {
-        "name": "Memory Total",
-        "value": round(mem_total / 1024, 1),
-        "unit": "MB",
-        "device_class": "data_size",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:memory",
-        "device_key": device_key,
-    }
+    if mem_total and mem_used is not None:
+        sensors[f"{prefix}_memory_usage_pct"] = _metric(
+            "Memory Usage",
+            round((mem_used / mem_total * 100), 1),
+            "%",
+            None,
+            "mdi:memory",
+            device_key,
+        )
+    if mem_used is not None:
+        sensors[f"{prefix}_memory_used_mb"] = _metric(
+            "Memory Used",
+            round(mem_used / 1024, 1),
+            "MB",
+            "data_size",
+            "mdi:memory",
+            device_key,
+        )
+    if mem_free is not None:
+        sensors[f"{prefix}_memory_free_mb"] = _metric(
+            "Memory Free",
+            round(mem_free / 1024, 1),
+            "MB",
+            "data_size",
+            "mdi:memory",
+            device_key,
+        )
+    if mem_total is not None:
+        sensors[f"{prefix}_memory_total_mb"] = _metric(
+            "Memory Total",
+            round(mem_total / 1024, 1),
+            "MB",
+            "data_size",
+            "mdi:memory",
+            device_key,
+        )
 
     # Connected devices
-    sensors[f"{prefix}_connected_devices"] = {
-        "name": "Connected Devices",
-        "value": int(node.get("sta_num", 0)),
-        "unit": "devices",
-        "device_class": None,
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:devices",
-        "device_key": device_key,
-    }
+    connected = _to_int(node.get("sta_num"))
+    if connected is not None:
+        sensors[f"{prefix}_connected_devices"] = _metric(
+            "Connected Devices",
+            connected,
+            "devices",
+            None,
+            "mdi:devices",
+            device_key,
+        )
 
     # Firmware (string state — no state_class)
     if node.get("sw_ver"):
@@ -344,26 +363,16 @@ def _process_extender_connection(
             "device_key": device_key,
         }
 
-    # Parse signal strength - ensure it's numeric
-    signal_raw = node.get("connect_rssi", "0")
-    if isinstance(signal_raw, str):
-        signal_value = signal_raw.replace("dBm", "").replace("dbm", "").strip()
-        try:
-            signal_value = int(signal_value)
-        except ValueError:
-            signal_value = 0
-    else:
-        signal_value = signal_raw
-
-    sensors[f"{prefix}_signal"] = {
-        "name": "Signal Strength",
-        "value": signal_value,
-        "unit": "dBm",
-        "device_class": "signal_strength",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:wifi-strength-3",
-        "device_key": device_key,
-    }
+    signal_value = _to_int(node.get("connect_rssi"))
+    if signal_value is not None:
+        sensors[f"{prefix}_signal"] = _metric(
+            "Signal Strength",
+            signal_value,
+            "dBm",
+            "signal_strength",
+            "mdi:wifi-strength-3",
+            device_key,
+        )
 
     # Connection type is a string state — no state_class
     sensors[f"{prefix}_connection_type"] = {
@@ -376,26 +385,16 @@ def _process_extender_connection(
         "device_key": device_key,
     }
 
-    # Parse link rate - strip 'Mbps' suffix if present
-    link_rate_raw = node.get("linkrate", "0")
-    if isinstance(link_rate_raw, str):
-        link_rate_value = link_rate_raw.replace("Mbps", "").replace("mbps", "").strip()
-        try:
-            link_rate_value = int(link_rate_value)
-        except ValueError:
-            link_rate_value = 0
-    else:
-        link_rate_value = link_rate_raw
-
-    sensors[f"{prefix}_link_rate"] = {
-        "name": "Link Rate",
-        "value": link_rate_value,
-        "unit": "Mbit/s",
-        "device_class": "data_rate",
-        "state_class": SensorStateClass.MEASUREMENT,
-        "icon": "mdi:speedometer",
-        "device_key": device_key,
-    }
+    link_rate_value = _to_int(node.get("linkrate"))
+    if link_rate_value is not None:
+        sensors[f"{prefix}_link_rate"] = _metric(
+            "Link Rate",
+            link_rate_value,
+            "Mbit/s",
+            "data_rate",
+            "mdi:speedometer",
+            device_key,
+        )
 
 
 def _process_known_devices(sensors: dict, devices: list, device_key: str) -> None:
