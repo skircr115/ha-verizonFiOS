@@ -56,7 +56,8 @@ If the connection test passes, the integration reloads automatically with the ne
 
 - ✅ Verizon CR1000A (tested)
 - ✅ Verizon CE1000A (mesh extender, tested)
-- 🔶 Other Verizon FiOS routers (likely compatible)
+- 🔶 Other Verizon FiOS routers: untested
+- ❌ Verizon CHR30A: not supported yet. It uses a different web API from the CR1000A
 
 ## Features
 
@@ -95,6 +96,7 @@ This integration uses reverse-engineered Verizon router authentication:
 
 ### Connection Management
 
+- ✅ The router admin session is logged out after each update and connection test, so sessions don't pile up on the router
 - ✅ HTTP connections are closed after each update
 - ✅ No unclosed connection warnings
 - ✅ Efficient resource management
@@ -133,6 +135,11 @@ If your router's IP address changed and the integration is showing unavailable s
 - Device analytics sensors show type/vendor/OS breakdowns as **attributes** (not individual sensors)
 - Extender sensors only appear if extenders are configured
 - Network quality sensors (per band) only appear when devices are active on that band
+- A sensor is only created for a value your router or extender actually reports. For example, an extender that doesn't report temperature or (when wired) signal strength gets no sensor for it, rather than one that reads 0. If you upgraded from v1.2.x, a sensor like that may remain as unavailable and can be deleted.
+
+### All Sensors Unavailable
+
+Sensors show **unavailable** when the last update failed: the router couldn't be reached, the login was rejected, or the router answered without any data the integration recognises. Check the log for the reason, and use **Download diagnostics** (below) when reporting it.
 
 ### Download Diagnostics
 
