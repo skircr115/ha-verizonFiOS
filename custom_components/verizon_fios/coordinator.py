@@ -7,6 +7,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import (
@@ -16,7 +17,7 @@ from .const import (
     DOMAIN,
     MIN_UPDATE_INTERVAL_MINUTES,
 )
-from .verizon_api import VerizonRouterAPI
+from .verizon_api import VerizonAuthError, VerizonRouterAPI
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -68,5 +69,8 @@ class VerizonRouterCoordinator(DataUpdateCoordinator):
             # Invalidate processed cache — sensors will repopulate on next access
             self.processed_data = None
             return data
+        except VerizonAuthError as err:
+            # Starts Home Assistant's re-authentication flow
+            raise ConfigEntryAuthFailed(str(err)) from err
         except Exception as err:
             raise UpdateFailed(f"Error communicating with router: {err}") from err
