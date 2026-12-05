@@ -198,7 +198,7 @@ class VerizonRouterAPI:
                 _LOGGER.debug("Token request status: %s", response.status)
                 if response.status == 200:
                     text = await response.text()
-                    _LOGGER.debug("Token response text: %s", text[:200])
+                    _LOGGER.debug("Token response received (%d bytes)", len(text))
 
                     try:
                         data = json.loads(text)
@@ -211,7 +211,7 @@ class VerizonRouterAPI:
                         _LOGGER.debug("Successfully retrieved login token")
                         return token
 
-                    _LOGGER.error("No loginToken in response: %s", data)
+                    _LOGGER.error("No loginToken in response (keys: %s)", sorted(data))
                     return None
 
                 _LOGGER.error("Bad status getting token: %s", response.status)
@@ -227,7 +227,7 @@ class VerizonRouterAPI:
             username_hash = self._hash_username(self.username)
             password_hash = self._login_encode(self.password, token)
 
-            _LOGGER.debug("Login attempt with username: %s", self.username)
+            _LOGGER.debug("Attempting router login")
 
             login_data = {
                 "luci_username": username_hash,

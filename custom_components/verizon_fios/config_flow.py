@@ -43,9 +43,8 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
             try:
                 _LOGGER.debug(
-                    "Testing connection to %s with username %s",
+                    "Testing connection to %s",
                     user_input[CONF_ROUTER_URL],
-                    user_input[CONF_USERNAME],
                 )
                 if await api.test_connection():
                     # Create the entry
