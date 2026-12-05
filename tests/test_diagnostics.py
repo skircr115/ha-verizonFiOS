@@ -69,11 +69,22 @@ DEVICES = [
         "activity": 0,
     },
 ]
+# The router wraps both lists in an object; sensor.py reads them this way.
+STATIONS = [
+    {
+        "mac": "DE:AD:BE:EF:00:10",
+        "parent_mac": "DE:AD:BE:EF:00:01",
+        "connect_type": "5G",
+        "signal_strength": "-50",
+        "ssid": "SENTINEL_SSID_5",
+    },
+]
 BASIC_SECRET_JS = (
     "addROD(\"router_name\", 'SENTINEL_ROUTER_NAME');\n"
     "addROD(\"hardware_model\", 'CR1000A');\n"
     f'addROD("dump_toplogy_map_info", {{"nodes": {json.dumps(NODES)}}});\n'
-    f'addROD("known_device_list", {json.dumps(DEVICES)});\n'
+    f'addROD("known_device_list", {json.dumps({"known_devices": DEVICES})});\n'
+    f'addROD("dump_toplogy_station_info", {json.dumps({"stations": STATIONS})});\n'
 )
 
 
@@ -123,9 +134,10 @@ async def test_download_is_useful_and_leaks_nothing(
     assert result["coordinator"]["update_interval_seconds"] == 4 * 3600
     assert result["parse_status"]["known_devices"] == {"present": True, "count": 2}
     assert result["parse_status"]["topology"] == {"present": True, "nodes": 2}
-    assert result["parse_status"]["station_info"] == {"present": False, "count": 0}
+    assert result["parse_status"]["station_info"] == {"present": True, "count": 1}
     assert "cpuU" in result["field_names"]["node"]
     assert "mac_vendor" in result["field_names"]["known_device"]
+    assert "parent_mac" in result["field_names"]["station"]
 
 
 async def test_adversarial_data_cannot_leak(hass: HomeAssistant, fake_router) -> None:
@@ -139,11 +151,20 @@ async def test_adversarial_data_cannot_leak(hass: HomeAssistant, fake_router) ->
             "nodes": NODES,
             "net_connections": {"moca_password": "SENTINEL_MOCA_PW"},
         },
-        "known_devices": DEVICES
-        + ["SENTINEL_DEVICE_1", None, {"DE:AD:BE:EF:00:99": "SENTINEL_TOKEN"}],
-        "station_info": [
-            {"mac": "DE:AD:BE:EF:00:10", "ssid": "SENTINEL_SSID_24", "aabbccddeeff": 1}
-        ],
+        "known_devices": {
+            "known_devices": DEVICES
+            + ["SENTINEL_DEVICE_1", None, {"DE:AD:BE:EF:00:99": "SENTINEL_TOKEN"}],
+            "SENTINEL_TOKEN": "SENTINEL_DEVICE_2",
+        },
+        "station_info": {
+            "stations": [
+                {
+                    "mac": "DE:AD:BE:EF:00:10",
+                    "ssid": "SENTINEL_SSID_24",
+                    "aabbccddeeff": 1,
+                }
+            ]
+        },
         "extra": {"wan": {"password": "SENTINEL_MOCA_PW", "ip": "203.0.113.77"}},
     }
 
@@ -215,6 +236,20 @@ def test_scrub_leaves_ordinary_text_alone(text: str) -> None:
 def test_garbage_in_topology_is_tolerated(value) -> None:
     assert diag._as_list(value) == []
     assert diag._field_names([value]) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ({"known_devices": [{"a": 1}, {"b": 2}]}, 2),  # router shape
+        ([{"a": 1}], 1),  # bare list
+        ({"known_devices": "x"}, 0),
+        ({"other": [1, 2]}, 0),
+        (None, 0),
+    ],
+)
+def test_records_unwraps_router_lists(value, expected: int) -> None:
+    assert len(diag._records(value, "known_devices")) == expected
 
 
 async def test_options_with_credentials_are_redacted(

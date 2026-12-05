@@ -9,9 +9,10 @@ BASIC_JS = (
     "addROD(\"hardware_model\", 'CR1000A');\n"
     'addROD("dump_toplogy_map_info", {"nodes": []});\n'
 )
+# The router wraps the device list in an object, as sensor.py expects.
 OWL_JS = (
-    'addROD("known_device_list", [{"mac": "AA:BB:CC:DD:EE:FF", '
-    '"name": "Test Phone", "ip": "192.168.1.50", "active": true}]);\n'
+    'addROD("known_device_list", {"known_devices": [{"mac": "AA:BB:CC:DD:EE:FF", '
+    '"name": "Test Phone", "ip": "192.168.1.50", "activity": 1}]});\n'
 )
 
 TOKEN = "TOKENVALUE123"
