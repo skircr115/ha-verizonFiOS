@@ -440,6 +440,16 @@ class VerizonRouterAPI:
 
                 data = await self._parse_data(basic_content, owl_content)
 
+                if not data:
+                    # A 200 with nothing we recognise (for example a login
+                    # page after the session was rejected, or a firmware that
+                    # changed the page format) is not a successful update:
+                    # fail it so the sensors go unavailable.
+                    raise VerizonRouterError(
+                        "The router returned no recognisable data "
+                        f"(cgi_basic.js was {len(basic_content)} bytes)"
+                    )
+
                 if owl_error is not None:
                     # cgi_owl.js is the fallback source for the device list and
                     # Wi-Fi station data. If cgi_basic.js did not carry them,
@@ -475,7 +485,9 @@ class VerizonRouterAPI:
 
         # Parse topology
         topology = self._parse_js_value(basic_content, "dump_toplogy_map_info")
-        if topology and "nodes" in topology:
+        # Keep the topology only if it lists at least one node: the sensor
+        # platform treats the first node as the router.
+        if isinstance(topology, dict) and topology.get("nodes"):
             data["topology"] = topology
 
         # Parse known devices
