@@ -9,10 +9,27 @@ from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import CONF_ROUTER_URL, DOMAIN, UPDATE_INTERVAL
+from .const import (
+    CONF_ROUTER_URL,
+    CONF_UPDATE_INTERVAL,
+    DEFAULT_UPDATE_INTERVAL_MINUTES,
+    DOMAIN,
+    MIN_UPDATE_INTERVAL_MINUTES,
+)
 from .verizon_api import VerizonRouterAPI
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _interval_minutes(effective: dict[str, Any]) -> int:
+    """Return the configured poll interval in minutes (never below the minimum)."""
+    try:
+        minutes = int(
+            effective.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_MINUTES)
+        )
+    except (TypeError, ValueError):
+        minutes = DEFAULT_UPDATE_INTERVAL_MINUTES
+    return max(minutes, MIN_UPDATE_INTERVAL_MINUTES)
 
 
 class VerizonRouterCoordinator(DataUpdateCoordinator):
@@ -41,7 +58,7 @@ class VerizonRouterCoordinator(DataUpdateCoordinator):
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(seconds=UPDATE_INTERVAL),
+            update_interval=timedelta(minutes=_interval_minutes(effective)),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:

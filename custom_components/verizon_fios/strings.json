@@ -27,7 +27,11 @@
         "data": {
           "router_url": "Router URL",
           "username": "Username",
-          "password": "Password"
+          "password": "Password",
+          "update_interval": "Update interval (minutes)"
+        },
+        "data_description": {
+          "update_interval": "How often to poll the router, from 5 to 1440 minutes. The default is 240 (4 hours). Shorter intervals put more load on the router."
         }
       }
     },
