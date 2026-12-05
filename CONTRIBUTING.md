@@ -178,7 +178,18 @@ logger:
     custom_components.verizon_fios: debug
 ```
 
-### Testing Your Changes
+### Running the Automated Tests
+
+The tests run against a fake router, so no hardware is needed. GitHub runs them on every pull request.
+
+```bash
+pip install -r requirements_test.txt
+pytest
+```
+
+Add a test for every fix: it should fail on `main` and pass with your change.
+
+### Testing Your Changes on Hardware
 
 1. Make changes to the code
 2. Copy to HA test instance
