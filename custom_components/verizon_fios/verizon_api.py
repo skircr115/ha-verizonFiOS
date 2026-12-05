@@ -24,6 +24,14 @@ class VerizonRouterError(Exception):
     """The router could not supply the data needed for an update."""
 
 
+class VerizonConnectionError(VerizonRouterError):
+    """The router could not be reached or did not answer as expected."""
+
+
+class VerizonAuthError(VerizonRouterError):
+    """The router answered, but rejected the username or password."""
+
+
 class VerizonRouterAPI:
     """Handle Verizon Router API communication."""
 
@@ -211,62 +219,73 @@ class VerizonRouterAPI:
                 _LOGGER.debug("Error parsing %s: %s", variable_name, e)
             return None
 
-    async def _get_login_token(self, session: aiohttp.ClientSession) -> str | None:
-        """Get login token from router."""
+    async def _get_login_token(self, session: aiohttp.ClientSession) -> str:
+        """Get the login token from the router.
+
+        Raises VerizonConnectionError if the router can't be reached or the
+        answer has no token.
+        """
         try:
             async with session.get(
                 f"{self.router_url}/loginStatus.cgi",
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as response:
                 _LOGGER.debug("Token request status: %s", response.status)
-                if response.status == 200:
-                    text = await response.text()
-                    _LOGGER.debug("Token response received (%d bytes)", len(text))
+                if response.status != 200:
+                    raise VerizonConnectionError(
+                        f"Could not get login token (HTTP {response.status})"
+                    )
+                text = await response.text()
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as err:
+            raise VerizonConnectionError(
+                f"Could not get login token ({type(err).__name__}: {err})"
+            ) from err
 
-                    try:
-                        data = json.loads(text)
-                    except json.JSONDecodeError as e:
-                        _LOGGER.error("Failed to parse token response as JSON: %s", e)
-                        return None
-
-                    token = data.get("loginToken")
-                    if token:
-                        _LOGGER.debug("Successfully retrieved login token")
-                        return token
-
-                    _LOGGER.error("No loginToken in response (keys: %s)", sorted(data))
-                    return None
-
-                _LOGGER.error("Bad status getting token: %s", response.status)
-        except asyncio.TimeoutError:
-            _LOGGER.error("Timeout getting login token")
-        except Exception as e:  # pylint: disable=broad-except
-            _LOGGER.error("Error getting login token: %s", e)
-        return None
-
-    async def _login(self, session: aiohttp.ClientSession, token: str) -> bool:
-        """Login to router."""
+        _LOGGER.debug("Token response received (%d bytes)", len(text))
         try:
-            username_hash = self._hash_username(self.username)
-            password_hash = self._login_encode(self.password, token)
+            data = json.loads(text)
+        except json.JSONDecodeError as err:
+            raise VerizonConnectionError(
+                f"Could not get login token (response is not JSON: {err})"
+            ) from err
 
-            _LOGGER.debug("Attempting router login")
+        token = data.get("loginToken") if isinstance(data, dict) else None
+        if not token:
+            keys = sorted(data) if isinstance(data, dict) else []
+            raise VerizonConnectionError(
+                f"Could not get login token: No loginToken in response (keys: {keys})"
+            )
+        _LOGGER.debug("Successfully retrieved login token")
+        return token
 
-            login_data = {
-                "luci_username": username_hash,
-                "luci_password": password_hash,
-                "luci_view": "Desktop",
-                "luci_token": token,
-                "luci_keep_login": "0",
-            }
+    async def _login(self, session: aiohttp.ClientSession, token: str) -> None:
+        """Log in to the router.
 
-            headers = {
-                "Origin": self.router_url,
-                "Referer": f"{self.router_url}/",
-                "Content-Type": "application/x-www-form-urlencoded",
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            }
+        Raises VerizonAuthError when the router answers but does not accept
+        the credentials, and VerizonConnectionError when it can't be reached
+        or answers with a server error.
+        """
+        username_hash = self._hash_username(self.username)
+        password_hash = self._login_encode(self.password, token)
 
+        _LOGGER.debug("Attempting router login")
+
+        login_data = {
+            "luci_username": username_hash,
+            "luci_password": password_hash,
+            "luci_view": "Desktop",
+            "luci_token": token,
+            "luci_keep_login": "0",
+        }
+
+        headers = {
+            "Origin": self.router_url,
+            "Referer": f"{self.router_url}/",
+            "Content-Type": "application/x-www-form-urlencoded",
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+        }
+
+        try:
             async with session.post(
                 f"{self.router_url}/login.cgi",
                 data=login_data,
@@ -274,36 +293,38 @@ class VerizonRouterAPI:
                 allow_redirects=False,
                 timeout=aiohttp.ClientTimeout(total=10),
             ) as response:
-                _LOGGER.debug("Login response status: %s", response.status)
+                status = response.status
+                set_cookie = response.headers.get("Set-Cookie", "")
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as err:
+            raise VerizonConnectionError(
+                f"Login request failed ({type(err).__name__}: {err})"
+            ) from err
 
-                if response.status == 302:
-                    # Try Set-Cookie header first
-                    if "Set-Cookie" in response.headers:
-                        set_cookie = response.headers.get("Set-Cookie", "")
-                        if "sysauth=" in set_cookie:
-                            match = re.search(r"sysauth=([^;]+)", set_cookie)
-                            if match and match.group(1):
-                                _LOGGER.info("Login successful")
-                                return True
+        _LOGGER.debug("Login response status: %s", status)
 
-                    # Fallback: check cookie jar
-                    cookies = session.cookie_jar.filter_cookies(self.router_url)
-                    for cookie in cookies.values():
-                        if cookie.key == "sysauth" and cookie.value:
-                            _LOGGER.info("Login successful")
-                            return True
+        if status >= 500:
+            raise VerizonConnectionError(f"Login failed (router error HTTP {status})")
 
-                    _LOGGER.error("Login failed - no sysauth cookie found")
-                else:
-                    _LOGGER.error(
-                        "Login failed - unexpected status: %s", response.status
-                    )
+        if status == 302:
+            match = re.search(r"sysauth=([^;]+)", set_cookie)
+            if match and match.group(1):
+                _LOGGER.debug("Login successful")
+                return
+            cookies = session.cookie_jar.filter_cookies(self.router_url)
+            for cookie in cookies.values():
+                if cookie.key == "sysauth" and cookie.value:
+                    _LOGGER.debug("Login successful")
+                    return
 
-        except asyncio.TimeoutError:
-            _LOGGER.error("Login timeout")
-        except Exception as e:  # pylint: disable=broad-except
-            _LOGGER.error("Login error: %s", e)
-        return False
+        # The router answered but did not start a session: wrong credentials.
+        raise VerizonAuthError(
+            f"Login failed - the router rejected the credentials (HTTP {status})"
+        )
+
+    async def _authenticate(self, session: aiohttp.ClientSession) -> None:
+        """Get a login token and log in. Raises a VerizonRouterError subclass."""
+        token = await self._get_login_token(session)
+        await self._login(session, token)
 
     async def _logout(self, session: aiohttp.ClientSession) -> None:
         """End the router session. Best effort: never raises."""
@@ -331,8 +352,12 @@ class VerizonRouterAPI:
         except Exception as err:  # pylint: disable=broad-except
             _LOGGER.debug("Logout request failed: %s", err)
 
-    async def test_connection(self) -> bool:
-        """Test if we can connect to the router."""
+    async def validate_credentials(self) -> None:
+        """Log in once and log out again.
+
+        Raises VerizonAuthError for rejected credentials and
+        VerizonConnectionError for anything else that goes wrong.
+        """
         _LOGGER.debug("Testing connection to %s", self.router_url)
 
         # SSL context is set on the connector; individual requests inherit it
@@ -345,32 +370,28 @@ class VerizonRouterAPI:
             async with aiohttp.ClientSession(
                 connector=connector, cookie_jar=cookie_jar, timeout=timeout
             ) as session, AsyncExitStack() as cleanup:
-                token = await self._get_login_token(session)
-                if not token:
-                    _LOGGER.error("Failed to get login token")
-                    return False
-
-                login_result = await self._login(session, token)
-                if not login_result:
-                    _LOGGER.error("Login failed - check credentials")
-                else:
-                    # Runs before the session closes, whatever happens next
-                    cleanup.push_async_callback(self._logout, session)
-
-                return login_result
-        except aiohttp.ClientError as e:
-            _LOGGER.error("Connection error: %s", e)
-            return False
-        except asyncio.TimeoutError:
-            _LOGGER.error("Connection timeout")
-            return False
-        except Exception as e:  # pylint: disable=broad-except
-            _LOGGER.error("Connection test failed: %s", e)
-            return False
+                await self._authenticate(session)
+                # Runs before the session closes, whatever happens next
+                cleanup.push_async_callback(self._logout, session)
+        except VerizonRouterError:
+            raise
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as err:
+            raise VerizonConnectionError(
+                f"Connection failed ({type(err).__name__}: {err})"
+            ) from err
         finally:
             # Ensure connector is properly closed
             if not connector.closed:
                 await connector.close()
+
+    async def test_connection(self) -> bool:
+        """Return True if we can log in to the router (errors are logged)."""
+        try:
+            await self.validate_credentials()
+        except VerizonRouterError as err:
+            _LOGGER.warning("Connection test failed: %s", err)
+            return False
+        return True
 
     async def fetch_router_data(self) -> dict[str, Any]:
         """Fetch all router data."""
@@ -382,17 +403,8 @@ class VerizonRouterAPI:
             async with aiohttp.ClientSession(
                 connector=connector, cookie_jar=cookie_jar, timeout=timeout
             ) as session, AsyncExitStack() as cleanup:
-                # Login
-                token = await self._get_login_token(session)
-                if not token:
-                    raise Exception(
-                        "Could not get login token"
-                    )  # pylint: disable=broad-exception-raised
-
-                if not await self._login(session, token):
-                    raise Exception(
-                        "Login failed"
-                    )  # pylint: disable=broad-exception-raised
+                # Login (raises VerizonAuthError or VerizonConnectionError)
+                await self._authenticate(session)
 
                 # Runs before the session closes, whatever happens next
                 cleanup.push_async_callback(self._logout, session)
@@ -407,7 +419,7 @@ class VerizonRouterAPI:
                     timeout=aiohttp.ClientTimeout(total=30),
                 ) as response:
                     if response.status != 200:
-                        raise Exception(  # pylint: disable=broad-exception-raised
+                        raise VerizonConnectionError(
                             f"Failed to fetch cgi_basic.js: {response.status}"
                         )
                     # Decode leniently: a single non-UTF-8 byte (e.g. in a client

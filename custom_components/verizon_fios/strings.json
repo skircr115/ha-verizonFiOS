@@ -9,14 +9,24 @@
           "username": "Username",
           "password": "Password"
         }
+      },
+      "reauth_confirm": {
+        "title": "Re-enter router credentials",
+        "description": "The router at {router_url} rejected the saved username or password. Enter the current admin credentials.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to router. Check URL and credentials.",
+      "cannot_connect": "Failed to connect to the router. Check the URL and that Home Assistant can reach it.",
+      "invalid_auth": "The router rejected the username or password.",
       "unknown": "Unexpected error occurred"
     },
     "abort": {
-      "already_configured": "This router is already configured"
+      "already_configured": "This router is already configured",
+      "reauth_successful": "Re-authentication was successful"
     }
   },
   "options": {
@@ -36,7 +46,8 @@
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to router. Check URL and credentials.",
+      "cannot_connect": "Failed to connect to the router. Check the URL and that Home Assistant can reach it.",
+      "invalid_auth": "The router rejected the username or password.",
       "unknown": "Unexpected error occurred"
     }
   }
