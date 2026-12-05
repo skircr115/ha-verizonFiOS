@@ -6,6 +6,8 @@ import pytest
 
 from custom_components.verizon_fios.sensor import _process_router_data, _to_int
 
+EXT = "extender_aaaaaaaaaa02"  # extenders are keyed by MAC
+
 FULL_ROUTER = {
     "uptime": "90000",
     "cpuU": "10",
@@ -50,9 +52,9 @@ def test_full_node_values_are_unchanged() -> None:
         "router_memory_total_mb": 1024.0,
         "router_connected_devices": 12,
         "router_total_connected_devices": 15,
-        "extender_1_signal": -45,
-        "extender_1_link_rate": 866,
-        "extender_1_connected_devices": 3,
+        f"{EXT}_signal": -45,
+        f"{EXT}_link_rate": 866,
+        f"{EXT}_connected_devices": 3,
     }
     for key, value in expected.items():
         assert s[key]["value"] == value, key
@@ -73,8 +75,8 @@ def test_missing_fields_create_no_sensor() -> None:
         "signal",
         "link_rate",
     ):
-        assert f"extender_1_{suffix}" not in s, suffix
-    assert s["extender_1_connected_devices"]["value"] == 2
+        assert f"{EXT}_{suffix}" not in s, suffix
+    assert s[f"{EXT}_connected_devices"]["value"] == 2
     assert s["router_total_connected_devices"]["value"] == 14
 
 
@@ -86,8 +88,8 @@ def test_non_numeric_values_are_skipped_not_fatal(bad) -> None:
     assert "router_temperature" not in s
     assert "router_memory_total_mb" not in s
     assert "router_memory_usage_pct" not in s
-    assert "extender_1_signal" not in s
-    assert "extender_1_link_rate" not in s
+    assert f"{EXT}_signal" not in s
+    assert f"{EXT}_link_rate" not in s
     assert s["router_cpu_usage"]["value"] == 15
 
 
