@@ -80,7 +80,9 @@ This integration provides extensive monitoring of your Verizon FiOS network:
 
 ## Update Frequency
 
-The integration updates every **4 hours** by default to avoid overloading the router and ensure stable operation. This can be adjusted in `const.py` if needed (UPDATE_INTERVAL setting).
+The integration updates every **4 hours** by default to avoid overloading the router and ensure stable operation.
+
+You can change this without editing any files: go to **Settings** → **Devices & Services**, find **Verizon FiOS Router**, click **Configure** and set **Update interval (minutes)**. The allowed range is 5 to 1440 minutes (24 hours), and the integration reloads automatically when you save. Shorter intervals put more load on the router, so only go lower than the default if you need fresher data.
 
 ## Technical Details
 
