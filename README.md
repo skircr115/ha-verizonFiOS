@@ -152,7 +152,20 @@ logger:
 
 ## Changelog
 
-### v1.2.3 (2026-10-07) - Current Release
+### v1.3.0 - Current Release
+- 🔒 Corrected the README's Privacy & Security section: the router password is stored in Home Assistant's config entry, and TLS certificate verification is disabled because the router uses a self-signed certificate (#30)
+- 🔒 DEBUG logs no longer include the username or the login token response (#25)
+- ✅ The router session is now logged out after every poll and connection test, so admin sessions no longer pile up on the router (#27)
+- ✅ A failed `cgi_owl.js` fetch now marks the update as failed when the device list or Wi-Fi station data it supplies is missing (#29)
+- ✅ An update where the router returns no recognisable data (e.g. a login page) now fails, so sensors show unavailable instead of unknown
+- ✅ Sensors for fields the router doesn't report (CPU, temperature, memory, uptime, extender signal or link rate) are no longer created with a fake value of 0, and a non-numeric value no longer breaks every sensor
+- ✨ Configurable poll interval: **Configure** → Update interval, 5–1440 minutes (default stays 240) (#38)
+- ✨ Redacted diagnostics download: Settings → Devices & Services → Verizon FiOS Router → ⋮ → Download diagnostics. It contains counts and field names only, never SSIDs, device names, addresses or passwords (#36)
+- 🧪 Test suite added and run on every pull request
+- ⚠️ If your router or an extender never reported one of the fields above, its old sensor (for example a wired extender's 0 dBm signal) now shows as unavailable. You can delete it from the entity list.
+- ℹ️ No other breaking changes. Entity IDs, sensor names and existing configuration entries are unchanged.
+
+### v1.2.3 (2026-10-07)
 - ✅ Fixed device-list and Wi-Fi sensors (`*_active_devices`, `*_total_known_devices`, per-band device counts, 2g/5g signal, SNR, retries, errors, link rate) going unavailable when `cgi_basic.js` was missing or failed to decode
 - ✅ A failure to fetch `cgi_owl.js` is now logged at WARNING (a missing endpoint, HTTP non-200, stays at debug since not all routers expose it) — previously it was debug-only while the coordinator still reported success
 - ℹ️ May also explain intermittent missing Wi-Fi data like #17, though that report was never confirmed to be the same cause
