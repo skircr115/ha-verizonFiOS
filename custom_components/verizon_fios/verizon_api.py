@@ -13,10 +13,10 @@ import homeassistant.util.ssl as ha_ssl
 
 _LOGGER = logging.getLogger(__name__)
 
-# Endpoint that ends the router web session.
-# UNVERIFIED on CR1000A firmware (see issue #27): confirm with the browser dev
-# tools (Network tab) while clicking "Log out" in the router UI. A wrong path
-# is harmless: logout is best effort and failures are only logged at DEBUG.
+# Ends the router web session. Taken from a browser capture of the router UI's
+# "Sign Out": POST /logout.cgi with the form field ``token`` set to the session
+# token that loginStatus.cgi reports while logged in (not the login token),
+# answered with a 302 to "/".
 LOGOUT_PATH = "/logout.cgi"
 
 
@@ -292,10 +292,24 @@ class VerizonRouterAPI:
     async def _logout(self, session: aiohttp.ClientSession) -> None:
         """End the router session. Best effort: never raises."""
         try:
+            timeout = aiohttp.ClientTimeout(total=5)
             async with session.get(
+                f"{self.router_url}/loginStatus.cgi", timeout=timeout
+            ) as response:
+                status = json.loads(await response.text())
+            token = status.get("token") if status.get("islogin") == "1" else None
+            if not token:
+                _LOGGER.debug("No active session token; skipping logout")
+                return
+            async with session.post(
                 f"{self.router_url}{LOGOUT_PATH}",
-                headers={"Referer": f"{self.router_url}/"},
-                timeout=aiohttp.ClientTimeout(total=5),
+                data={"token": token},
+                headers={
+                    "Referer": f"{self.router_url}/",
+                    "Origin": self.router_url,
+                },
+                allow_redirects=False,
+                timeout=timeout,
             ) as response:
                 _LOGGER.debug("Logout response status: %s", response.status)
         except Exception as err:  # pylint: disable=broad-except
