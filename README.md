@@ -48,7 +48,13 @@ If your router's IP address changes (e.g. after a network reconfiguration) or yo
 3. Update the Router URL, username, and/or password
 4. Click **Submit** — the integration validates the new connection before saving
 
-If the connection test passes, the integration reloads automatically with the new settings. No Home Assistant restart is required. If the test fails, the form stays open with an error so you can correct it before retrying.
+If the connection test passes, the integration reloads automatically with the new settings. No Home Assistant restart is required. If the test fails, the form stays open with an error so you can correct it before retrying: **The router rejected the username or password** means the credentials are wrong, and **Failed to connect to the router** means the URL is wrong or the router can't be reached.
+
+The integration is tied to your router by its MAC address, not its URL, so changing the URL here keeps the same entry, devices and entities. Adding the same router a second time under a different address is detected as already configured.
+
+#### Changed your router password?
+
+If the router starts rejecting the saved password, Home Assistant shows a **Reauthenticate** prompt for Verizon FiOS Router under **Settings** → **Devices & Services** (and in Repairs/notifications). Click it, enter the current username and password, and the integration reloads with them. You can also use **Configure** as above.
 
 > **Note on extenders:** Extender discovery is automatic — the integration finds CE1000A units from the router's topology data. Updating the router URL is all that's needed; there is no separate extender setup.
 
@@ -120,14 +126,12 @@ The integration fetches data from:
 
 ### Can't Connect
 
-- Verify router URL (default: `https://192.168.1.1`)
-- Confirm username (default: `admin`)
-- Check password is correct
-- Ensure Home Assistant can reach the router
+- **"The router rejected the username or password"**: check the username (default: `admin`) and the router admin password
+- **"Failed to connect to the router"**: verify the router URL (default: `https://192.168.1.1`) and that Home Assistant can reach the router
 
 ### Router IP Changed
 
-If your router's IP address changed and the integration is showing unavailable sensors, use **Configure** (see [Updating Credentials or Router IP After Installation](#updating-credentials-or-router-ip-after-installation)) to update it rather than removing and re-adding the integration.
+If your router's IP address changed and the integration is showing unavailable sensors, use **Configure** (see [Updating Credentials or Router IP After Installation](#updating-credentials-or-router-ip-after-installation)) to update it rather than removing and re-adding the integration. The entry is tied to the router's MAC address, so the URL change keeps all your devices and entities.
 
 ### Missing Sensors
 
@@ -139,7 +143,7 @@ If your router's IP address changed and the integration is showing unavailable s
 
 ### All Sensors Unavailable
 
-Sensors show **unavailable** when the last update failed: the router couldn't be reached, the login was rejected, or the router answered without any data the integration recognises. Check the log for the reason, and use **Download diagnostics** (below) when reporting it.
+Sensors show **unavailable** when the last update failed: the router couldn't be reached, the login was rejected, or the router answered without any data the integration recognises. If the login was rejected, Home Assistant also shows a **Reauthenticate** prompt (see [Changed your router password?](#changed-your-router-password)). Check the log for the reason, and use **Download diagnostics** (below) when reporting it.
 
 ### Download Diagnostics
 
@@ -159,7 +163,14 @@ logger:
 
 ## Changelog
 
-### v1.3.0 - Current Release
+### v1.4.0 - Current Release
+- ✅ Extenders are now identified by their MAC address instead of their position in the router's list, so sensors and devices stay with the right extender when the router lists them in a different order. Existing extender entities and devices are migrated automatically on first start, and their entity IDs are kept (#50)
+- ✅ A wrong password now shows **The router rejected the username or password** instead of a connection error, and a password rejected during normal updates starts Home Assistant's **Reauthenticate** flow instead of leaving sensors unavailable (#28, #51)
+- ✅ The config entry is now identified by the router's MAC address instead of its URL, so changing the router URL keeps the same entry and adding the same router twice is detected. Existing entries are updated on first start (#32, #52)
+- 🧪 Parser regression tests with synthetic router fixtures: quoted names, trailing commas, non-UTF-8 device names, and an empty vs. missing device list. Thanks to [@maoji-y](https://github.com/maoji-y) (#53, #54)
+- ℹ️ No manual steps and no breaking changes: entity IDs, sensor names and existing configuration are unchanged.
+
+### v1.3.0 (2026-12-05)
 - 🔒 Corrected the README's Privacy & Security section: the router password is stored in Home Assistant's config entry, and TLS certificate verification is disabled because the router uses a self-signed certificate (#30)
 - 🔒 DEBUG logs no longer include the username or the login token response (#25)
 - ✅ The router session is now logged out after every poll and connection test, so admin sessions no longer pile up on the router (#27)
