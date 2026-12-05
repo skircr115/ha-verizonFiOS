@@ -1,6 +1,7 @@
 """Verizon Router API handler."""
 
 import asyncio
+from contextlib import AsyncExitStack
 import hashlib
 import json
 import logging
@@ -11,6 +12,12 @@ import aiohttp
 import homeassistant.util.ssl as ha_ssl
 
 _LOGGER = logging.getLogger(__name__)
+
+# Endpoint that ends the router web session.
+# UNVERIFIED on CR1000A firmware (see issue #27): confirm with the browser dev
+# tools (Network tab) while clicking "Log out" in the router UI. A wrong path
+# is harmless: logout is best effort and failures are only logged at DEBUG.
+LOGOUT_PATH = "/logout.cgi"
 
 
 class VerizonRouterAPI:
@@ -282,6 +289,18 @@ class VerizonRouterAPI:
             _LOGGER.error("Login error: %s", e)
         return False
 
+    async def _logout(self, session: aiohttp.ClientSession) -> None:
+        """End the router session. Best effort: never raises."""
+        try:
+            async with session.get(
+                f"{self.router_url}{LOGOUT_PATH}",
+                headers={"Referer": f"{self.router_url}/"},
+                timeout=aiohttp.ClientTimeout(total=5),
+            ) as response:
+                _LOGGER.debug("Logout response status: %s", response.status)
+        except Exception as err:  # pylint: disable=broad-except
+            _LOGGER.debug("Logout request failed: %s", err)
+
     async def test_connection(self) -> bool:
         """Test if we can connect to the router."""
         _LOGGER.debug("Testing connection to %s", self.router_url)
@@ -295,7 +314,7 @@ class VerizonRouterAPI:
         try:
             async with aiohttp.ClientSession(
                 connector=connector, cookie_jar=cookie_jar, timeout=timeout
-            ) as session:
+            ) as session, AsyncExitStack() as cleanup:
                 token = await self._get_login_token(session)
                 if not token:
                     _LOGGER.error("Failed to get login token")
@@ -304,6 +323,9 @@ class VerizonRouterAPI:
                 login_result = await self._login(session, token)
                 if not login_result:
                     _LOGGER.error("Login failed - check credentials")
+                else:
+                    # Runs before the session closes, whatever happens next
+                    cleanup.push_async_callback(self._logout, session)
 
                 return login_result
         except aiohttp.ClientError as e:
@@ -329,7 +351,7 @@ class VerizonRouterAPI:
         try:
             async with aiohttp.ClientSession(
                 connector=connector, cookie_jar=cookie_jar, timeout=timeout
-            ) as session:
+            ) as session, AsyncExitStack() as cleanup:
                 # Login
                 token = await self._get_login_token(session)
                 if not token:
@@ -341,6 +363,9 @@ class VerizonRouterAPI:
                     raise Exception(
                         "Login failed"
                     )  # pylint: disable=broad-exception-raised
+
+                # Runs before the session closes, whatever happens next
+                cleanup.push_async_callback(self._logout, session)
 
                 # Fetch data files
                 headers = {"Referer": f"{self.router_url}/"}
