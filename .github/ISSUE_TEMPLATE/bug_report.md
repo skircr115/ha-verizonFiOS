@@ -26,6 +26,9 @@ What you expected to happen.
 **Actual Behavior:**
 What actually happened.
 
+**Diagnostics:**
+Please attach the diagnostics file: Settings → Devices & Services → Verizon FiOS Router → ⋮ → Download diagnostics. It contains no passwords, SSIDs, device names or MAC/IP addresses.
+
 **Logs:**
 ```
 [Paste relevant logs here - enable debug logging first]

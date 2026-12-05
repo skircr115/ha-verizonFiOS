@@ -134,6 +134,12 @@ If your router's IP address changed and the integration is showing unavailable s
 - Extender sensors only appear if extenders are configured
 - Network quality sensors (per band) only appear when devices are active on that band
 
+### Download Diagnostics
+
+When reporting a problem, attach the diagnostics file: **Settings** → **Devices & Services** → **Verizon FiOS Router** → the three-dot menu → **Download diagnostics**.
+
+The file contains the integration version, router model, number of extenders and devices, whether each data source parsed, whether the last update succeeded, and the *names* of the fields the router returned. It deliberately contains **no** values from your router: no SSIDs, device names, MAC or IP addresses, tokens, or MoCA settings. Your router URL, username and password are redacted.
+
 ### Enable Debug Logging
 
 Add to `configuration.yaml`:
