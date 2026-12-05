@@ -57,7 +57,7 @@ If the connection test passes, the integration reloads automatically with the ne
 - ✅ Verizon CR1000A (tested)
 - ✅ Verizon CE1000A (mesh extender, tested)
 - 🔶 Other Verizon FiOS routers: untested
-- ❌ Verizon CHR30A: not supported yet. It uses a different web API from the CR1000A
+- ❌ Verizon CHR30A: not supported yet. It uses a different web API from the CR1000A. Support is being worked on; until then, CHR30A owners can use [ha-verizon-fios-router](https://github.com/Kombuchelada/ha-verizon-fios-router), which is built for it
 
 ## Features
 
