@@ -13,6 +13,10 @@ import homeassistant.util.ssl as ha_ssl
 _LOGGER = logging.getLogger(__name__)
 
 
+class VerizonRouterError(Exception):
+    """The router could not supply the data needed for an update."""
+
+
 class VerizonRouterAPI:
     """Handle Verizon Router API communication."""
 
@@ -24,6 +28,9 @@ class VerizonRouterAPI:
         # Single SSL context created via the public API and reused for every
         # connection. Use Home Assistant's helper to prevent blocking event loop.
         self._ssl_context = ha_ssl.get_default_no_verify_context()
+        # Variables whose parse failure was already logged at WARNING, so a
+        # persistent problem is reported once per load, not on every poll.
+        self._parse_warned: set[str] = set()
 
     def _arc_md5(self, text: str) -> str:
         """Verizon's custom ArcMD5 hash: MD5 -> SHA512."""
@@ -185,7 +192,16 @@ class VerizonRouterAPI:
 
             return json.loads(value_str)
         except Exception as e:  # pylint: disable=broad-except
-            _LOGGER.debug("Error parsing %s: %s", variable_name, e)
+            if variable_name not in self._parse_warned:
+                self._parse_warned.add(variable_name)
+                _LOGGER.warning(
+                    "Could not parse %s from the router response "
+                    "(further failures are logged at debug level): %s",
+                    variable_name,
+                    e,
+                )
+            else:
+                _LOGGER.debug("Error parsing %s: %s", variable_name, e)
             return None
 
     async def _get_login_token(self, session: aiohttp.ClientSession) -> str | None:
@@ -363,6 +379,7 @@ class VerizonRouterAPI:
 
                 # Get cgi_owl.js (optional — not all routers expose this endpoint)
                 owl_content = None
+                owl_error: str | None = None
                 try:
                     async with session.get(
                         f"{self.router_url}/cgi/cgi_owl.js",
@@ -374,22 +391,38 @@ class VerizonRouterAPI:
                             owl_content = (await response.read()).decode(
                                 "utf-8", errors="replace"
                             )
+                        elif response.status == 404:
+                            # The router does not expose this endpoint.
+                            _LOGGER.debug("cgi_owl.js not available (status 404)")
                         else:
-                            _LOGGER.debug(
-                                "cgi_owl.js not available (status %s)",
-                                response.status,
-                            )
-                except Exception as e:  # pylint: disable=broad-except
-                    # Logged at WARNING: on some routers the device list and
-                    # Wi-Fi station data exist only in cgi_owl.js, so losing it
-                    # makes many sensors unavailable.
+                            owl_error = f"HTTP {response.status}"
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+                    owl_error = f"{type(e).__name__}: {e}"
+
+                data = await self._parse_data(basic_content, owl_content)
+
+                if owl_error is not None:
+                    # cgi_owl.js is the fallback source for the device list and
+                    # Wi-Fi station data. If cgi_basic.js did not carry them,
+                    # report the update as failed so the sensors become
+                    # unavailable instead of silently reading "unknown".
+                    missing = [
+                        key
+                        for key in ("known_devices", "station_info")
+                        if key not in data
+                    ]
+                    if missing:
+                        raise VerizonRouterError(
+                            f"cgi_owl.js fetch failed ({owl_error}) and "
+                            f"{', '.join(missing)} not present in cgi_basic.js"
+                        )
                     _LOGGER.warning(
-                        "Could not fetch cgi_owl.js; device-list and Wi-Fi "
-                        "sensors may be unavailable: %s",
-                        e,
+                        "Could not fetch cgi_owl.js (%s); using the data "
+                        "from cgi_basic.js",
+                        owl_error,
                     )
 
-                return await self._parse_data(basic_content, owl_content)
+                return data
         finally:
             # Ensure connector is properly closed
             if not connector.closed:
