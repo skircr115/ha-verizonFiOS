@@ -59,17 +59,24 @@ async def test_non_utf8_device_name_preserves_payload(
 
 
 @pytest.mark.parametrize(
-    ("source", "expected"),
+    ("owl_js", "expected"),
     [
-        ('addROD("router_name", "TestRouter");', None),
-        ('addROD("known_device_list", {"known_devices": []});', {"known_devices": []}),
+        ('addROD("dump_toplogy_station_info", {"stations": []});\n', None),
+        (
+            'addROD("known_device_list", {"known_devices": []});\n',
+            {"known_devices": []},
+        ),
     ],
     ids=["missing", "empty"],
 )
-def test_distinguish_missing_and_empty_device_list(
-    source: str, expected: dict[str, list[object]] | None
+async def test_distinguish_missing_and_empty_device_list(
+    fake_router: FakeRouter, owl_js: str, expected: dict[str, list[object]] | None
 ) -> None:
-    """Recognize an empty list without inventing a missing variable."""
-    api = VerizonRouterAPI("http://router.invalid", "", "")
+    """Keep an empty device list, and don't invent one the router left out."""
+    fake_router.owl_js = owl_js
+    api = VerizonRouterAPI(fake_router.url, "admin", "pw")
 
-    assert api._parse_js_value(source, "known_device_list") == expected
+    data = await api.fetch_router_data()
+
+    assert data["router_name"] == "TestRouter"
+    assert data.get("known_devices") == expected
