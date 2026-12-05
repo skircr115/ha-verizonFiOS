@@ -19,9 +19,11 @@ from .fake_router import BASIC_JS
 
 STATION_JS = (
     'addROD("dump_toplogy_station_info", '
-    '[{"mac": "AA:BB:CC:DD:EE:FF", "band": "5G"}]);\n'
+    '{"stations": [{"mac": "AA:BB:CC:DD:EE:FF", "connect_type": "5G"}]});\n'
 )
-DEVICES_JS = 'addROD("known_device_list", [{"mac": "AA:BB:CC:DD:EE:FF"}]);\n'
+DEVICES_JS = (
+    'addROD("known_device_list", {"known_devices": [{"mac": "AA:BB:CC:DD:EE:FF"}]});\n'
+)
 # cgi_basic.js that already carries everything cgi_owl.js would add
 BASIC_COMPLETE = BASIC_JS + DEVICES_JS + STATION_JS
 

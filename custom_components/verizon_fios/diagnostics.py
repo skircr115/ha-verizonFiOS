@@ -43,6 +43,18 @@ def _as_list(value: Any) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
+def _records(value: Any, key: str) -> list[Any]:
+    """Return the record list from a parsed router value.
+
+    The router wraps its lists, e.g. ``{"known_devices": [...]}`` and
+    ``{"stations": [...]}``, which is the shape ``sensor.py`` reads. A bare
+    list is accepted too.
+    """
+    if isinstance(value, dict):
+        return _as_list(value.get(key))
+    return _as_list(value)
+
+
 def _field_names(records: list[Any]) -> list[str]:
     """Return the sorted union of safe field names used by the records."""
     names: set[str] = set()
@@ -117,8 +129,8 @@ async def async_get_config_entry_diagnostics(
 
     topology = data.get("topology")
     nodes = _as_list(topology.get("nodes")) if isinstance(topology, dict) else []
-    devices = _as_list(data.get("known_devices"))
-    stations = _as_list(data.get("station_info"))
+    devices = _records(data.get("known_devices"), "known_devices")
+    stations = _records(data.get("station_info"), "stations")
 
     result["coordinator"] = {
         "last_update_success": coordinator.last_update_success,
