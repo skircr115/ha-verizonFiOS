@@ -20,7 +20,12 @@ from .const import (
     MAX_UPDATE_INTERVAL_MINUTES,
     MIN_UPDATE_INTERVAL_MINUTES,
 )
-from .verizon_api import VerizonAuthError, VerizonRouterAPI, VerizonRouterError
+from .verizon_api import (
+    VerizonAuthError,
+    VerizonRouterAPI,
+    VerizonRouterError,
+    router_id_from_data,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -40,6 +45,17 @@ async def _async_validate(router_url: str, username: str, password: str) -> str 
         _LOGGER.exception("Unexpected error while testing the router connection")
         return "unknown"
     return None
+
+
+async def _async_router_id(router_url: str, username: str, password: str) -> str:
+    """Return the router's MAC as a stable ID, or the URL if it can't be read."""
+    api = VerizonRouterAPI(router_url, username, password)
+    try:
+        router_id = router_id_from_data(await api.fetch_router_data())
+    except Exception as err:  # pylint: disable=broad-except
+        _LOGGER.debug("Could not read the router's MAC, using the URL: %s", err)
+        router_id = None
+    return router_id or router_url
 
 
 class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -68,7 +84,15 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 user_input[CONF_PASSWORD],
             )
             if error is None:
-                await self.async_set_unique_id(user_input[CONF_ROUTER_URL])
+                # The router's MAC, so the same router at a new IP address
+                # is recognised as already configured.
+                await self.async_set_unique_id(
+                    await _async_router_id(
+                        user_input[CONF_ROUTER_URL],
+                        user_input[CONF_USERNAME],
+                        user_input[CONF_PASSWORD],
+                    )
+                )
                 self._abort_if_unique_id_configured()
                 _LOGGER.info("Successfully connected to router")
                 return self.async_create_entry(

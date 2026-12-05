@@ -7,6 +7,7 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
+from .verizon_api import router_id_from_data
 from .coordinator import VerizonRouterCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -23,6 +24,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
+    _async_use_router_id(hass, entry, coordinator.data)
+
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Reload the entry whenever the user saves new options so the coordinator
@@ -32,6 +35,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
 
     return True
+
+
+def _async_use_router_id(
+    hass: HomeAssistant, entry: ConfigEntry, data: dict | None
+) -> None:
+    """Key the config entry on the router's MAC instead of its URL.
+
+    Entries created before v1.4.0 use the router URL as their unique ID, so
+    the same router at a new IP address could be added twice. Entity unique
+    IDs are built from the entry ID, so changing this renames nothing.
+    """
+    router_id = router_id_from_data(data)
+    if not router_id or entry.unique_id == router_id:
+        return
+    for other in hass.config_entries.async_entries(DOMAIN):
+        if other.entry_id != entry.entry_id and other.unique_id == router_id:
+            _LOGGER.warning(
+                "Another Verizon FiOS entry already uses this router; "
+                "remove the duplicate entry"
+            )
+            return
+    hass.config_entries.async_update_entry(entry, unique_id=router_id)
 
 
 async def _async_reload_on_options_update(
