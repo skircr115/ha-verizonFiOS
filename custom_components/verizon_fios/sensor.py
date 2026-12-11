@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import VerizonRouterCoordinator
+from .extenders import find_extender, iter_extenders
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -123,10 +124,9 @@ def _process_router_data(data: dict[str, Any]) -> dict[str, dict]:
         }
 
         # Process extenders
-        for i, node in enumerate(topology["nodes"][1:], 1):
-            device_key = f"extender_{i}"
-            _process_node_metrics(sensors, node, f"extender_{i}", device_key)
-            _process_extender_connection(sensors, node, i, device_key)
+        for _index, device_key, node in iter_extenders(topology["nodes"]):
+            _process_node_metrics(sensors, node, device_key, device_key)
+            _process_extender_connection(sensors, node, device_key)
 
     # Process known devices - all under router
     if known_devices and "known_devices" in known_devices:
@@ -334,11 +334,9 @@ def _process_ssids(sensors: dict, node: dict, prefix: str, device_key: str) -> N
             }
 
 
-def _process_extender_connection(
-    sensors: dict, node: dict, index: int, device_key: str
-) -> None:
+def _process_extender_connection(sensors: dict, node: dict, device_key: str) -> None:
     """Process extender connection details."""
-    prefix = f"extender_{index}"
+    prefix = device_key
 
     # Name and model are string states — no state_class
     if node.get("device_name"):
@@ -510,8 +508,10 @@ def _process_station_info(sensors: dict, stations: list, nodes: list) -> None:
     }
 
     extender_bands = {}
-    for i, node in enumerate(nodes[1:], 1):
+    extender_keys = {}
+    for _index, device_key, node in iter_extenders(nodes):
         extender_mac = node.get("device_mac", "")
+        extender_keys[extender_mac] = device_key
         extender_bands[extender_mac] = {
             "2g": 0,
             "2g_guest": 0,
@@ -617,12 +617,9 @@ def _process_station_info(sensors: dict, stations: list, nodes: list) -> None:
     _create_band_sensors(sensors, router_bands, "router", "router")
 
     # Create extender band sensors
-    for i, node in enumerate(nodes[1:], 1):
-        extender_mac = node.get("device_mac", "")
-        if extender_mac in extender_bands:
-            _create_band_sensors(
-                sensors, extender_bands[extender_mac], f"extender_{i}", f"extender_{i}"
-            )
+    for extender_mac, bands in extender_bands.items():
+        device_key = extender_keys[extender_mac]
+        _create_band_sensors(sensors, bands, device_key, device_key)
 
     # Create quality metric sensors - all under router device
     for band_name, metrics in band_metrics.items():
@@ -897,26 +894,29 @@ class VerizonRouterSensor(CoordinatorEntity, SensorEntity):
                 ),
             )
 
-        # Extender device
-        if topology and "nodes" in topology:
-            extender_index = int(self._device_key.split("_")[1])
-            if len(topology["nodes"]) > extender_index:
-                node = topology["nodes"][extender_index]
-                return DeviceInfo(
-                    identifiers={
-                        (DOMAIN, f"{self._entry.entry_id}_{self._device_key}")
-                    },
-                    name=node.get("device_name", f"Extender {extender_index}"),
-                    manufacturer="Verizon",
-                    model=node.get("model_name", "CE1000A"),
-                    sw_version=node.get("sw_ver"),
-                    via_device_id=self._get_router_device_id(),
-                )
+        # Extender device: found by its key (MAC-based, or position as a
+        # fallback), not by assuming the router lists nodes in a fixed order.
+        identifiers = {(DOMAIN, f"{self._entry.entry_id}_{self._device_key}")}
+        found = (
+            find_extender(topology["nodes"], self._device_key)
+            if topology and "nodes" in topology
+            else None
+        )
+        if found is not None:
+            index, node = found
+            return DeviceInfo(
+                identifiers=identifiers,
+                name=node.get("device_name", f"Extender {index}"),
+                manufacturer="Verizon",
+                model=node.get("model_name", "CE1000A"),
+                sw_version=node.get("sw_ver"),
+                via_device_id=self._get_router_device_id(),
+            )
 
-        # Fallback
+        # Fallback: the extender isn't in the current topology
         return DeviceInfo(
-            identifiers={(DOMAIN, f"{self._entry.entry_id}_{self._device_key}")},
-            name=f"Extender {self._device_key.split('_')[1]}",
+            identifiers=identifiers,
+            name="Verizon Extender",
             manufacturer="Verizon",
             model="CE1000A",
             via_device_id=self._get_router_device_id(),
