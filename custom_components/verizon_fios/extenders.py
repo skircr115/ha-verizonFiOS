@@ -105,7 +105,10 @@ def async_migrate_extender_ids(
             )
             if match and int(match.group(1)) in new_keys:
                 new_id = (DOMAIN, f"{device_prefix}{new_keys[int(match.group(1))]}")
-                if dev_reg.async_get_device(identifiers={new_id}) is None:
+                if (
+                    dev_reg.async_get_device_by_identifier(new_id, entry.entry_id)
+                    is None
+                ):
                     new_identifiers.add(new_id)
                     changed = True
                     continue

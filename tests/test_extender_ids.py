@@ -180,3 +180,39 @@ async def test_migration_is_idempotent_and_skips_extenders_without_mac(
         await hass.async_block_till_done()
 
     assert ent_reg.async_get(keep.entity_id).unique_id == keep.unique_id
+
+
+async def test_device_migration_avoids_deprecated_registry_lookup(
+    hass: HomeAssistant, fake_router, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """HA deprecated DeviceRegistry.async_get_device (breaks in 2027.8.0)."""
+
+    def _deprecated(*args, **kwargs):
+        raise AssertionError("use async_get_device_by_identifier instead")
+
+    monkeypatch.setattr(dr.DeviceRegistry, "async_get_device", _deprecated)
+
+    fake_router.basic_js = _basic_js(ROUTER, EXT_A, EXT_B)
+    entry = _entry(fake_router.url)
+    entry.add_to_hass(hass)
+    eid = entry.entry_id
+    dev_reg = dr.async_get(hass)
+    # extender_1 can move; extender_2's MAC identifier is already taken
+    moving = dev_reg.async_get_or_create(
+        config_entry_id=eid, identifiers={(DOMAIN, f"{eid}_extender_1")}
+    )
+    stuck = dev_reg.async_get_or_create(
+        config_entry_id=eid, identifiers={(DOMAIN, f"{eid}_extender_2")}
+    )
+    dev_reg.async_get_or_create(
+        config_entry_id=eid, identifiers={(DOMAIN, f"{eid}_{KEY_B}")}
+    )
+
+    assert await hass.config_entries.async_setup(eid)
+    await hass.async_block_till_done()
+    assert entry.state is config_entries.ConfigEntryState.LOADED
+
+    assert dev_reg.async_get(moving.id).identifiers == {(DOMAIN, f"{eid}_{KEY_A}")}
+    assert dev_reg.async_get(stuck.id).identifiers == {
+        (DOMAIN, f"{eid}_extender_2")
+    }
