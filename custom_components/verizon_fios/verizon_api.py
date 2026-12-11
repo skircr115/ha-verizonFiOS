@@ -32,6 +32,25 @@ class VerizonAuthError(VerizonRouterError):
     """The router answered, but rejected the username or password."""
 
 
+_MAC_HEX = re.compile(r"^[0-9a-f]{12}$")
+
+
+def router_id_from_data(data: dict[str, Any] | None) -> str | None:
+    """Return the router's MAC (12 lowercase hex digits) from parsed data.
+
+    The first topology node is the router. Returns None if it has no
+    usable MAC, so callers can fall back to another identifier.
+    """
+    try:
+        mac = data["topology"]["nodes"][0]["device_mac"]  # type: ignore[index]
+    except (KeyError, IndexError, TypeError):
+        return None
+    if not isinstance(mac, str):
+        return None
+    mac = mac.strip().lower().replace(":", "").replace("-", "").replace(".", "")
+    return mac if _MAC_HEX.match(mac) else None
+
+
 class VerizonRouterAPI:
     """Handle Verizon Router API communication."""
 
