@@ -12,31 +12,13 @@ Thank you to everyone who has contributed to this project! 🎉
 
 Contributors who have submitted code, bug fixes, or features:
 
-- **[Contributor Name]** - [@username](https://github.com/username)
-  - Feature/contribution description
-- **[Contributor Name]** - [@username](https://github.com/username)
-  - Feature/contribution description
+- **maoji-y** - [@maoji-y](https://github.com/maoji-y)
+  - Parser regression tests and synthetic router fixtures (#53)
 
-### Documentation Contributors
+### Ideas and Feedback
 
-Contributors who have improved documentation:
-
-- **[Contributor Name]** - [@username](https://github.com/username)
-- **[Contributor Name]** - [@username](https://github.com/username)
-
-### Bug Reporters
-
-Contributors who have reported bugs and issues:
-
-- **[Contributor Name]** - [@username](https://github.com/username)
-- **[Contributor Name]** - [@username](https://github.com/username)
-
-### Community Support
-
-Contributors who have helped others in discussions and issues:
-
-- **[Contributor Name]** - [@username](https://github.com/username)
-- **[Contributor Name]** - [@username](https://github.com/username)
+- **sohampatwardhan** - [@sohampatwardhan](https://github.com/sohampatwardhan)
+  - Code review in Discussion #24 that became issues #25 to #38, behind most of the v1.3.0 and v1.4.0 fixes
 
 ## How to Contribute
 
