@@ -26,9 +26,9 @@ class FakeRouter:
         self.token_status = 200
         self.accept_login = True
         self.basic_status = 200
-        self.basic_js = BASIC_JS
+        self.basic_js: str | bytes = BASIC_JS
         self.owl_status = 200  # status code, or "drop" to kill the connection
-        self.owl_js = OWL_JS
+        self.owl_js: str | bytes = OWL_JS
         self.logout_path: str | None = "/logout.cgi"  # None = no logout endpoint
         self.logout_status = 200
         self.requests: list[tuple[str, str]] = []
@@ -57,7 +57,7 @@ class FakeRouter:
 
     async def _basic(self, request: web.Request) -> web.Response:
         self.requests.append(("GET", request.path))
-        return web.Response(text=self.basic_js, status=self.basic_status)
+        return web.Response(body=self.basic_js, status=self.basic_status)
 
     async def _owl(self, request: web.Request) -> web.Response:
         self.requests.append(("GET", request.path))
@@ -65,7 +65,7 @@ class FakeRouter:
             assert request.transport is not None
             request.transport.close()
             return web.Response(status=500)
-        return web.Response(text=self.owl_js, status=self.owl_status)
+        return web.Response(body=self.owl_js, status=self.owl_status)
 
     async def _logout(self, request: web.Request) -> web.Response:
         self.requests.append((request.method, request.path))
