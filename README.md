@@ -54,7 +54,7 @@ The integration is tied to your router by its MAC address, not its URL, so chang
 
 #### Changed your router password?
 
-If the router starts rejecting the saved password, Home Assistant shows a **Reauthenticate** prompt for Verizon FiOS Router under **Settings** → **Devices & Services** (and in Repairs/notifications). Click it, enter the current username and password, and the integration reloads with them. You can also use **Configure** as above.
+If the router starts rejecting the saved password, Home Assistant shows a **Reauthenticate** prompt for Verizon FiOS Router under **Settings** → **Devices & Services** (it also appears in notifications). Click it, enter the current username and password, and the integration reloads with them. You can also use **Configure** as above.
 
 > **Note on extenders:** Extender discovery is automatic — the integration finds CE1000A units from the router's topology data. Updating the router URL is all that's needed; there is no separate extender setup.
 
