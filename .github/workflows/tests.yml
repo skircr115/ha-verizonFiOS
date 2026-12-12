@@ -28,4 +28,4 @@ jobs:
       - name: Show Home Assistant version
         run: python -c "from homeassistant.const import __version__; print(__version__)"
       - name: Run tests
-        run: pytest -q --cov=custom_components/verizon_fios --cov-report=term
+        run: pytest -q --cov=custom_components/verizon_fios --cov-report=term-missing --cov-fail-under=95
