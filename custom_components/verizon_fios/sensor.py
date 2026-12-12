@@ -69,6 +69,14 @@ class VerizonRouterSensor(VerizonEntity, SensorEntity):
         self._attr_state_class = state_class
 
     @property
+    def available(self) -> bool:
+        """Unavailable when the latest update no longer has this sensor's value.
+
+        For example an extender that went offline, or a band with no data.
+        """
+        return super().available and self._sensor_id in self.coordinator.processed_data
+
+    @property
     def native_value(self):
         """Return the state of the sensor."""
         sensor_data = self.coordinator.processed_data.get(self._sensor_id, {})
