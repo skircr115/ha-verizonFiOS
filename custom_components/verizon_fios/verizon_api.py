@@ -65,6 +65,9 @@ class VerizonRouterAPI:
         # Variables whose parse failure was already logged at WARNING, so a
         # persistent problem is reported once per load, not on every poll.
         self._parse_warned: set[str] = set()
+        # True while cgi_owl.js keeps failing, so the fallback warning is
+        # logged once when it starts failing, not on every poll.
+        self._owl_failing = False
 
     def _arc_md5(self, text: str) -> str:
         """Verizon's custom ArcMD5 hash: MD5 -> SHA512."""
@@ -496,11 +499,18 @@ class VerizonRouterAPI:
                             f"cgi_owl.js fetch failed ({owl_error}) and "
                             f"{', '.join(missing)} not present in cgi_basic.js"
                         )
-                    _LOGGER.warning(
-                        "Could not fetch cgi_owl.js (%s); using the data "
-                        "from cgi_basic.js",
-                        owl_error,
-                    )
+                    if not self._owl_failing:
+                        _LOGGER.warning(
+                            "Could not fetch cgi_owl.js (%s); using the data "
+                            "from cgi_basic.js",
+                            owl_error,
+                        )
+                    else:
+                        _LOGGER.debug("cgi_owl.js still failing: %s", owl_error)
+                    self._owl_failing = True
+                elif self._owl_failing:
+                    _LOGGER.info("cgi_owl.js is available again")
+                    self._owl_failing = False
 
                 return data
         finally:
