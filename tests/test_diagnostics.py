@@ -143,7 +143,7 @@ async def test_download_is_useful_and_leaks_nothing(
 async def test_adversarial_data_cannot_leak(hass: HomeAssistant, fake_router) -> None:
     """Secrets in unexpected places, odd types and MAC-like keys."""
     entry = await setup_entry(hass, fake_router)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     coordinator.data = {
         "router_name": "SENTINEL_ROUTER_NAME",
         "hardware_model": "CR1000A; SENTINEL_TOKEN",  # not a clean model string
@@ -183,7 +183,7 @@ async def test_failed_update_is_reported_without_the_router_address(
     hass: HomeAssistant, fake_router
 ) -> None:
     entry = await setup_entry(hass, fake_router)
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     fake_router.basic_status = 500
     await coordinator.async_refresh()

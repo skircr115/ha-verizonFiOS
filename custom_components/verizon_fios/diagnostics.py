@@ -103,7 +103,8 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     """Return diagnostics for a config entry."""
     integration = await async_get_integration(hass, DOMAIN)
-    coordinator = hass.data.get(DOMAIN, {}).get(entry.entry_id)
+    # Not set while the entry is not loaded
+    coordinator = getattr(entry, "runtime_data", None)
 
     result: dict[str, Any] = {
         "integration_version": str(integration.version),
