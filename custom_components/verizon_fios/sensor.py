@@ -5,27 +5,26 @@ import re
 from typing import Any
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import DOMAIN
-from .coordinator import VerizonRouterCoordinator
-from .extenders import find_extender, iter_extenders
+from .coordinator import VerizonConfigEntry, VerizonRouterCoordinator
+from .entity import VerizonEntity
+from .extenders import iter_extenders
 
 _LOGGER = logging.getLogger(__name__)
+
+# Sensors read the coordinator's data and never poll on their own.
+PARALLEL_UPDATES = 0
 
 
 async def async_setup_entry(
     hass: HomeAssistant,
-    entry: ConfigEntry,
+    entry: VerizonConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up Verizon FiOS Router sensors."""
-    coordinator: VerizonRouterCoordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
 
     sensors = []
 
@@ -810,13 +809,13 @@ def _sanitize_name(name: str) -> str:
     return safe
 
 
-class VerizonRouterSensor(CoordinatorEntity, SensorEntity):
+class VerizonRouterSensor(VerizonEntity, SensorEntity):
     """Representation of a Verizon Router sensor."""
 
     def __init__(
         self,
         coordinator: VerizonRouterCoordinator,
-        entry: ConfigEntry,
+        entry: VerizonConfigEntry,
         sensor_id: str,
         name: str,
         unit: str | None,
@@ -826,39 +825,14 @@ class VerizonRouterSensor(CoordinatorEntity, SensorEntity):
         state_class: SensorStateClass | None = None,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator)
-        self._entry = entry
+        super().__init__(coordinator, entry, device_key)
         self._sensor_id = sensor_id
-        self._device_key = device_key
         self._attr_name = name
         self._attr_unique_id = f"verizon_fios_{entry.entry_id}_{sensor_id}"
         self._attr_native_unit_of_measurement = unit
         self._attr_device_class = device_class
         self._attr_icon = icon
         self._attr_state_class = state_class
-
-    def _get_router_device_id(self) -> str | None:
-        """Resolve the router's device registry ID for linking extenders.
-
-        HA has deprecated the ``via_device`` DeviceInfo key (an identifiers
-        tuple) in favor of ``via_device_id`` (the resolved registry ID), and
-        separately deprecated looking that id up via
-        ``device_registry.async_get_device(identifiers=...)`` — identifiers
-        are no longer guaranteed unique across config entries. The
-        replacement, ``async_get_device_id_by_identifier``, is scoped to a
-        single config entry and raises ``ValueError`` if the device doesn't
-        exist yet, so we catch that and return None. Callers should omit the
-        link in that case rather than fail — HA will re-link on the next
-        refresh once the router device exists.
-        """
-        try:
-            return dr.async_get_device_id_by_identifier(
-                self.hass,
-                (DOMAIN, self._entry.entry_id),
-                config_entry_id=self._entry.entry_id,
-            )
-        except ValueError:
-            return None
 
     def _get_processed_data(self) -> dict[str, dict]:
         """Return processed sensor data, populating the coordinator cache if needed.
@@ -872,55 +846,6 @@ class VerizonRouterSensor(CoordinatorEntity, SensorEntity):
                 self.coordinator.data
             )
         return self.coordinator.processed_data or {}
-
-    @property
-    def device_info(self) -> DeviceInfo:
-        """Return device info for this sensor."""
-        # Get device info from coordinator data
-        topology = self.coordinator.data.get("topology", {})
-        router_model = self.coordinator.data.get("hardware_model", "CR1000A")
-        router_name = self.coordinator.data.get("router_name", "Verizon Router")
-
-        if self._device_key == "router":
-            return DeviceInfo(
-                identifiers={(DOMAIN, self._entry.entry_id)},
-                name=router_name,
-                manufacturer="Verizon",
-                model=router_model,
-                sw_version=(
-                    topology.get("nodes", [{}])[0].get("sw_ver")
-                    if topology and "nodes" in topology
-                    else None
-                ),
-            )
-
-        # Extender device: found by its key (MAC-based, or position as a
-        # fallback), not by assuming the router lists nodes in a fixed order.
-        identifiers = {(DOMAIN, f"{self._entry.entry_id}_{self._device_key}")}
-        found = (
-            find_extender(topology["nodes"], self._device_key)
-            if topology and "nodes" in topology
-            else None
-        )
-        if found is not None:
-            index, node = found
-            return DeviceInfo(
-                identifiers=identifiers,
-                name=node.get("device_name", f"Extender {index}"),
-                manufacturer="Verizon",
-                model=node.get("model_name", "CE1000A"),
-                sw_version=node.get("sw_ver"),
-                via_device_id=self._get_router_device_id(),
-            )
-
-        # Fallback: the extender isn't in the current topology
-        return DeviceInfo(
-            identifiers=identifiers,
-            name="Verizon Extender",
-            manufacturer="Verizon",
-            model="CE1000A",
-            via_device_id=self._get_router_device_id(),
-        )
 
     @property
     def native_value(self):

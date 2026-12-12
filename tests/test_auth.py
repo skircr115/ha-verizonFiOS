@@ -128,7 +128,7 @@ async def test_rejected_password_while_running_starts_reauth(
     assert not _reauth_flows(hass, entry)
 
     fake_router.accept_login = False
-    await hass.data[DOMAIN][entry.entry_id].async_refresh()
+    await entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
 
     assert len(_reauth_flows(hass, entry)) == 1
