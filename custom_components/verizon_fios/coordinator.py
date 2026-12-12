@@ -1,5 +1,6 @@
 """DataUpdateCoordinator for Verizon Router."""
 
+from collections.abc import Mapping
 from datetime import timedelta
 import logging
 from typing import Any
@@ -22,11 +23,11 @@ from .verizon_api import VerizonAuthError, VerizonRouterAPI
 _LOGGER = logging.getLogger(__name__)
 
 
-def _interval_minutes(effective: dict[str, Any]) -> int:
+def _interval_minutes(options: Mapping[str, Any]) -> int:
     """Return the configured poll interval in minutes (never below the minimum)."""
     try:
         minutes = int(
-            effective.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_MINUTES)
+            options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_MINUTES)
         )
     except (TypeError, ValueError):
         minutes = DEFAULT_UPDATE_INTERVAL_MINUTES
@@ -38,15 +39,10 @@ class VerizonRouterCoordinator(DataUpdateCoordinator):
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         """Initialize the coordinator."""
-        # Options (if set) take precedence over the original config data so
-        # that URL / credential changes made via the options flow take effect
-        # immediately on the next reload.
-        effective = {**entry.data, **entry.options}
-
         self.api = VerizonRouterAPI(
-            effective[CONF_ROUTER_URL],
-            effective[CONF_USERNAME],
-            effective[CONF_PASSWORD],
+            entry.data[CONF_ROUTER_URL],
+            entry.data[CONF_USERNAME],
+            entry.data[CONF_PASSWORD],
         )
 
         # Cache for processed sensor definitions. Populated lazily by the first
@@ -59,7 +55,7 @@ class VerizonRouterCoordinator(DataUpdateCoordinator):
             hass,
             _LOGGER,
             name=DOMAIN,
-            update_interval=timedelta(minutes=_interval_minutes(effective)),
+            update_interval=timedelta(minutes=_interval_minutes(entry.options)),
         )
 
     async def _async_update_data(self) -> dict[str, Any]:

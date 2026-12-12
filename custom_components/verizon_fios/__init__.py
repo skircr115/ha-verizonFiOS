@@ -3,10 +3,10 @@
 import logging
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 
-from .const import DOMAIN
+from .const import CONF_ROUTER_URL, DOMAIN
 from .verizon_api import router_id_from_data
 from .coordinator import VerizonRouterCoordinator
 from .extenders import async_migrate_extender_ids
@@ -35,7 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Reload the entry whenever the user saves new options so the coordinator
-    # picks up the updated URL / credentials immediately.
+    # picks up the new poll interval immediately.
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_options_update))
 
     return True
@@ -68,6 +68,32 @@ async def _async_reload_on_options_update(
 ) -> None:
     """Reload config entry when options change."""
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Migrate an old config entry.
+
+    1.1 -> 1.2: before v1.5.0, Configure saved the router URL and credentials
+    in the entry's options, where they overrode the entry data. Move them
+    into the data, so options hold only the poll interval.
+    """
+    if entry.version > 1:
+        # Downgraded from a future version
+        return False
+
+    if entry.version == 1 and entry.minor_version < 2:
+        connection_keys = (CONF_ROUTER_URL, CONF_USERNAME, CONF_PASSWORD)
+        data = {**entry.data}
+        options = {**entry.options}
+        for key in connection_keys:
+            if key in options:
+                data[key] = options.pop(key)
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=2
+        )
+        _LOGGER.debug("Migrated config entry to version 1.2")
+
+    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

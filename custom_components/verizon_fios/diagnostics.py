@@ -122,7 +122,7 @@ async def async_get_config_entry_diagnostics(
         result["coordinator"] = None
         return result
 
-    router_url = entry.options.get(CONF_ROUTER_URL) or entry.data.get(CONF_ROUTER_URL)
+    router_url = entry.data.get(CONF_ROUTER_URL)
     last_exception = getattr(coordinator, "last_exception", None)
     interval = coordinator.update_interval
     data = coordinator.data if isinstance(coordinator.data, dict) else {}
