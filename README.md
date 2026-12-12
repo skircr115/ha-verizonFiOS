@@ -13,13 +13,9 @@ A comprehensive Home Assistant integration for Verizon FiOS CR1000A and CE1000A 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=skircr115&repository=ha-verizonFiOS)
 
 1. Open HACS in Home Assistant
-2. Go to "Integrations"
-3. Click the 3 dots in the top right
-4. Select "Custom repositories"
-5. Add this repository URL: `https://github.com/skircr115/ha-verizonFiOS`
-6. Category: Integration
-7. Click "Install"
-8. Restart Home Assistant
+2. Search for "Verizon FiOS Router"
+3. Click **Download**
+4. Restart Home Assistant
 
 ### Manual Installation
 
@@ -33,11 +29,24 @@ A comprehensive Home Assistant integration for Verizon FiOS CR1000A and CE1000A 
 1. Go to **Settings** → **Devices & Services**
 2. Click **+ Add Integration**
 3. Search for "Verizon FiOS Router"
-4. Enter your router details:
-   - **Router URL**: `https://192.168.1.1` (default)
-   - **Username**: `admin` (default)
-   - **Password**: Your router admin password
-5. Click **Submit**
+4. Enter your router details (see the table below)
+5. Click **Submit**. The integration logs in once to check the details before saving
+
+| Field | Default | Description |
+|---|---|---|
+| **Router URL** | `https://192.168.1.1` | Address of the router's web interface, including `https://`. Use the router's IP if you changed it from the default. |
+| **Username** | `admin` | The router's admin username. |
+| **Password** | none | The router's admin password. Unless you changed it, it is printed on the label on the router. |
+
+### Options
+
+After setup, **Configure** on the integration has one setting:
+
+| Option | Default | Range | Description |
+|---|---|---|---|
+| **Update interval (minutes)** | 240 (4 hours) | 5 to 1440 | How often the integration polls the router. See [Update Frequency](#update-frequency). |
+
+To change the router URL, username or password, use **Reconfigure** (below).
 
 ### Updating Credentials or Router IP After Installation
 
@@ -51,8 +60,6 @@ If your router's IP address changes (e.g. after a network reconfiguration) or yo
 If the connection test passes, the integration reloads automatically with the new settings. No Home Assistant restart is required. If the test fails, the form stays open with an error so you can correct it before retrying: **The router rejected the username or password** means the credentials are wrong, and **Failed to connect to the router** means the URL is wrong or the router can't be reached.
 
 The integration is tied to your router by its MAC address, not its URL, so changing the URL here keeps the same entry, devices and entities. If the new URL reaches a different router, Reconfigure stops with an error; use **Add Integration** to add a second router. Adding the same router a second time under a different address is detected as already configured.
-
-**Configure** holds only the update interval (see [Update Frequency](#update-frequency)).
 
 #### Changed your router password?
 
@@ -86,6 +93,14 @@ This integration provides extensive monitoring of your Verizon FiOS network:
 - **WiFi Analytics**: Per-band device counts (main/IoT/guest), WiFi standards (4/5/6/6E)
 - **Mesh Network**: Full extender monitoring with all the same metrics
 - **All SSIDs**: Main, Guest, IoT, IPTV, Backhaul networks
+
+## Removing the Integration
+
+1. Go to **Settings** → **Devices & Services**
+2. Find **Verizon FiOS Router**, open its **⋮** menu and click **Delete**. This removes the router and extender devices and all their entities
+3. To uninstall the code as well: in HACS, open **Verizon FiOS Router**, click **⋮** → **Remove**, then restart Home Assistant. For a manual install, delete `config/custom_components/verizon_fios` and restart
+
+Nothing is changed on the router, so there is nothing to undo there.
 
 ## Update Frequency
 
