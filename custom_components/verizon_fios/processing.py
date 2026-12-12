@@ -23,7 +23,7 @@ def process_router_data(data: dict[str, Any]) -> dict[str, dict]:
     # Router basic info (string-state sensors — no state_class)
     if data.get("router_name"):
         sensors["router_name"] = {
-            "name": "Router Name",
+            "name": "Name",
             "value": data["router_name"],
             "unit": None,
             "device_class": None,
@@ -34,7 +34,7 @@ def process_router_data(data: dict[str, Any]) -> dict[str, dict]:
 
     if data.get("hardware_model"):
         sensors["router_model"] = {
-            "name": "Router Model",
+            "name": "Model",
             "value": data["hardware_model"],
             "unit": None,
             "device_class": None,
