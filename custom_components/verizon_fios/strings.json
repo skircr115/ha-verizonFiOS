@@ -8,6 +8,11 @@
           "router_url": "Router URL",
           "username": "Username",
           "password": "Password"
+        },
+        "data_description": {
+          "router_url": "The address of the router's web interface, including https://. The default is https://192.168.1.1.",
+          "username": "The router's admin username. It is admin unless you changed it.",
+          "password": "The router's admin password. Unless you changed it, it is printed on the label on the router."
         }
       },
       "reauth_confirm": {
@@ -16,6 +21,18 @@
         "data": {
           "username": "Username",
           "password": "Password"
+        }
+      },
+      "reconfigure": {
+        "title": "Change router connection",
+        "description": "Update the router address or admin credentials. Leave the password blank to keep the saved one.",
+        "data": {
+          "router_url": "Router URL",
+          "username": "Username",
+          "password": "Password"
+        },
+        "data_description": {
+          "password": "Leave blank to keep the saved password."
         }
       }
     },
@@ -26,29 +43,23 @@
     },
     "abort": {
       "already_configured": "This router is already configured",
-      "reauth_successful": "Re-authentication was successful"
+      "reauth_successful": "Re-authentication was successful",
+      "reconfigure_successful": "The router connection was updated",
+      "wrong_router": "That address belongs to a different router. To add another router, use Add Integration instead."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Update Router Connection",
-        "description": "Current router: {router_url}",
+        "title": "Verizon FiOS Router options",
+        "description": "To change the router address or credentials, use Reconfigure instead.",
         "data": {
-          "router_url": "Router URL",
-          "username": "Username",
-          "password": "Password",
           "update_interval": "Update interval (minutes)"
         },
         "data_description": {
           "update_interval": "How often to poll the router, from 5 to 1440 minutes. The default is 240 (4 hours). Shorter intervals put more load on the router."
         }
       }
-    },
-    "error": {
-      "cannot_connect": "Failed to connect to the router. Check the URL and that Home Assistant can reach it.",
-      "invalid_auth": "The router rejected the username or password.",
-      "unknown": "Unexpected error occurred"
     }
   }
 }
