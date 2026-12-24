@@ -80,3 +80,45 @@ async def test_distinguish_missing_and_empty_device_list(
 
     assert data["router_name"] == "TestRouter"
     assert data.get("known_devices") == expected
+
+
+@pytest.mark.parametrize(
+    ("literal", "expected"),
+    [
+        ('"Den (TV); upstairs"', "Den (TV); upstairs"),
+        ("'Den (TV); upstairs'", "Den (TV); upstairs"),
+        (r'"Sam\'s \"iPad\" \\"', 'Sam\'s "iPad" \\'),
+    ],
+    ids=["end marker, double quotes", "end marker, single quotes", "escaped quote"],
+)
+async def test_device_name_does_not_break_the_device_list(
+    fake_router: FakeRouter, literal: str, expected: str
+) -> None:
+    r"""A name with ");" or \' in it must not lose the whole variable."""
+    fake_router.basic_js = (
+        f'addROD("router_name", {literal});\n'
+        f'addROD("known_device_list", {{"known_devices": [{{"name": {literal}}}]}});\n'
+        'addROD("hardware_model", "CR1000A");\n'
+    )
+    api = VerizonRouterAPI(fake_router.url, "admin", "pw")
+
+    data = await api.fetch_router_data()
+
+    assert data["router_name"] == expected
+    assert data["known_devices"] == {"known_devices": [{"name": expected}]}
+    assert data["hardware_model"] == "CR1000A"
+
+
+async def test_unbalanced_quote_only_loses_its_own_variable(
+    fake_router: FakeRouter, caplog: pytest.LogCaptureFixture
+) -> None:
+    fake_router.basic_js = (
+        'addROD("hardware_model", "CR1000A");\naddROD("router_name", "Sam);\n'
+    )
+    api = VerizonRouterAPI(fake_router.url, "admin", "pw")
+
+    data = await api.fetch_router_data()
+
+    assert "router_name" not in data
+    assert data["hardware_model"] == "CR1000A"
+    assert "Could not parse router_name" in caplog.text

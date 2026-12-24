@@ -32,6 +32,9 @@ class VerizonAuthError(VerizonRouterError):
     """The router answered, but rejected the username or password."""
 
 
+# A complete JavaScript string literal in either kind of quotes
+_JS_STRING = r"""(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')"""
+
 _MAC_HEX = re.compile(r"^[0-9a-f]{12}$")
 
 
@@ -95,8 +98,8 @@ class VerizonRouterAPI:
         single-quoted strings.  This method walks the string character by
         character, tracking context so that:
 
-        - Double-quoted strings pass through completely unchanged (preserving
-          any apostrophes they contain).
+        - Double-quoted strings pass through unchanged (preserving any
+          apostrophes they contain), except that \\' becomes a bare '.
         - Single-quoted strings are converted to double-quoted, with:
             - \\' (escaped single quote) → bare '
             - bare " inside the string → \\"
@@ -114,6 +117,11 @@ class VerizonRouterAPI:
                 i += 1
                 while i < length:
                     c = value_str[i]
+                    if value_str.startswith("\\'", i):
+                        # \' is valid in JavaScript but not in JSON
+                        result.append("'")
+                        i += 2
+                        continue
                     result.append(c)
                     if c == "\\" and i + 1 < length:
                         # Escaped char — consume both bytes without interpreting
@@ -168,8 +176,14 @@ class VerizonRouterAPI:
 
     def _parse_js_value(self, js_content: str, variable_name: str) -> Any:
         """Parse JavaScript variable values from router response."""
-        rod_pattern = rf'addROD\("{variable_name}",\s*(.+?)\s*\);'
-        match = re.search(rod_pattern, js_content, re.DOTALL)
+        start = rf'addROD\("{variable_name}",\s*'
+        # Skip over whole strings, so a ");" inside one doesn't end the value
+        match = re.search(
+            start + rf"((?:{_JS_STRING}|[^\"'])+?)\s*\);", js_content, re.DOTALL
+        )
+        if not match:
+            # Unbalanced quotes: take everything up to the first ");"
+            match = re.search(start + r"(.+?)\s*\);", js_content, re.DOTALL)
 
         if not match:
             return None
