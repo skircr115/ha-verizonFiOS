@@ -25,6 +25,7 @@ class FakeRouter:
         self.token_body = f'{{"loginToken": "{TOKEN}"}}'
         self.token_status = 200
         self.accept_login = True
+        self.login_status: int | None = None  # set to force an HTTP status
         self.basic_status = 200
         self.basic_js: str | bytes = BASIC_JS
         self.owl_status = 200  # status code, or "drop" to kill the connection
@@ -48,6 +49,8 @@ class FakeRouter:
 
     async def _login(self, request: web.Request) -> web.Response:
         self.requests.append(("POST", request.path))
+        if self.login_status is not None:
+            return web.Response(status=self.login_status, text="error")
         if not self.accept_login:
             return web.Response(status=200, text="bad credentials")
         self.logins += 1
