@@ -1,4 +1,7 @@
-pytest-homeassistant-custom-component
+# Each release of this plugin pins one Home Assistant version (0.13.375 is
+# 2026.10.4), so a new Home Assistant release can't change what CI tests until
+# this is bumped. Dependabot opens a PR for that.
+pytest-homeassistant-custom-component==0.13.375
 # habluetooth 10 drops recover_adapter, which the test plugin patches.
 # Keep this at the version Home Assistant pins in package_constraints.txt.
 habluetooth==7.1.2
