@@ -162,6 +162,8 @@ If your router's IP address changed and the integration is showing unavailable s
 
 Sensors show **unavailable** when the last update failed: the router couldn't be reached, the login was rejected, or the router answered without any data the integration recognises. If the login was rejected, Home Assistant also shows a **Reauthenticate** prompt (see [Changed your router password?](#changed-your-router-password)). Check the log for the reason, and use **Download diagnostics** (below) when reporting it.
 
+If only some sensors are **unavailable**, the last update worked but had no value for them, for example because an extender is offline. They recover when the router reports the value again.
+
 ### Download Diagnostics
 
 When reporting a problem, attach the diagnostics file: **Settings** → **Devices & Services** → **Verizon FiOS Router** → the three-dot menu → **Download diagnostics**.
@@ -180,7 +182,18 @@ logger:
 
 ## Changelog
 
-### v1.4.0 - Current Release
+### v1.5.0 - Current Release
+- 🔒 The **Configure** form no longer sends the saved router password back to the browser. The router URL, username and password moved to a new **Reconfigure** option in the integration's ⋮ menu, where a blank password keeps the saved one and a URL that reaches a different router is refused. **Configure** now holds only the update interval. Existing settings are migrated automatically on first start (#58)
+- ⚠️ Friendly names now start with the device name, e.g. "CPU Usage" becomes "Home Router CPU Usage" on a router named "Home Router". Entity IDs on existing installs stay the same, so automations and dashboards that use them keep working. New installs get entity IDs that include the device name, e.g. `sensor.home_router_cpu_usage` (#26, #61)
+- ✅ A sensor whose value is missing from an update (an extender that went offline, or a metric the router stopped reporting) now shows **unavailable** until the value comes back, instead of **unknown**. If an automation checks for `unknown`, check for `unavailable` too (#62)
+- ✅ When the router's `cgi_owl.js` page keeps failing, the log shows one warning when it starts and one message when it recovers, instead of a warning on every update (#62)
+- ✅ Sensor data is built once per update in the background instead of on Home Assistant's main loop (#60)
+- 🧹 The integration now uses Home Assistant's current `runtime_data` storage and a shared base entity (#26, #59)
+- 🧪 More tests for setup errors and Wi-Fi station data, and CI now requires at least 95% coverage (#63)
+- 📝 README: tables for the setup fields and options, steps for removing the integration, and install steps for the default HACS list (#64)
+- ℹ️ No manual steps are needed.
+
+### v1.4.0 (2026-12-11)
 - ✅ Extenders are now identified by their MAC address instead of their position in the router's list, so sensors and devices stay with the right extender when the router lists them in a different order. Existing extender entities and devices are migrated automatically on first start, and their entity IDs are kept (#50)
 - ✅ A wrong password now shows **The router rejected the username or password** instead of a connection error, and a password rejected during normal updates starts Home Assistant's **Reauthenticate** flow instead of leaving sensors unavailable (#28, #51)
 - ✅ The config entry is now identified by the router's MAC address instead of its URL, so changing the router URL keeps the same entry and adding the same router twice is detected. Existing entries are updated on first start (#32, #52)
