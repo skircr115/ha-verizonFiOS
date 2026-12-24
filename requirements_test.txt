@@ -1,1 +1,4 @@
 pytest-homeassistant-custom-component
+# habluetooth 10 drops recover_adapter, which the test plugin patches.
+# Keep this at the version Home Assistant pins in package_constraints.txt.
+habluetooth==7.1.2
