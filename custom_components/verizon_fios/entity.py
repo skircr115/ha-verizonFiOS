@@ -12,6 +12,10 @@ from .extenders import find_extender
 class VerizonEntity(CoordinatorEntity[VerizonRouterCoordinator]):
     """An entity on the router or one of its extenders."""
 
+    # Entity names are relative to their device ("CPU Usage" on the router
+    # device shows as "<router name> CPU Usage").
+    _attr_has_entity_name = True
+
     def __init__(
         self,
         coordinator: VerizonRouterCoordinator,
