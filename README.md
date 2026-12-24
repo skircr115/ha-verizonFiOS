@@ -72,7 +72,7 @@ If the router starts rejecting the saved password, Home Assistant shows a **Reau
 - ✅ Verizon CR1000A (tested)
 - ✅ Verizon CE1000A (mesh extender, tested)
 - 🔶 Other Verizon FiOS routers: untested
-- ❌ Verizon CHR30A: not supported yet. It uses a different web API from the CR1000A. Support is being worked on; until then, CHR30A owners can use [ha-verizon-fios-router](https://github.com/Kombuchelada/ha-verizon-fios-router), which is built for it
+- ❌ Verizon CHR30A: not supported. It uses a different web API from the CR1000A. Use [ha-verizon-fios-router](https://github.com/Kombuchelada/ha-verizon-fios-router) instead, a separate integration built for it. If you enter a CHR30A's address during setup here, the form tells you so and links to it, without trying your password
 
 ## Features
 

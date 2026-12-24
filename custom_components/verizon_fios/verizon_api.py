@@ -19,6 +19,10 @@ _LOGGER = logging.getLogger(__name__)
 # answered with a 302 to "/".
 LOGOUT_PATH = "/logout.cgi"
 
+# Only the CHR30A has this path. It answers a POST without credentials with
+# JSON that includes ``failedCount``.
+CHR30A_TOKEN_PATH = "/CRSP/open/getLoginToken"
+
 
 class VerizonRouterError(Exception):
     """The router could not supply the data needed for an update."""
@@ -26,6 +30,10 @@ class VerizonRouterError(Exception):
 
 class VerizonConnectionError(VerizonRouterError):
     """The router could not be reached or did not answer as expected."""
+
+
+class VerizonNoTokenError(VerizonConnectionError):
+    """Something answered at the router URL, but without a login token."""
 
 
 class VerizonAuthError(VerizonRouterError):
@@ -244,8 +252,8 @@ class VerizonRouterAPI:
     async def _get_login_token(self, session: aiohttp.ClientSession) -> str:
         """Get the login token from the router.
 
-        Raises VerizonConnectionError if the router can't be reached or the
-        answer has no token.
+        Raises VerizonConnectionError if the router can't be reached, or
+        VerizonNoTokenError if the answer has no token.
         """
         try:
             async with session.get(
@@ -254,7 +262,7 @@ class VerizonRouterAPI:
             ) as response:
                 _LOGGER.debug("Token request status: %s", response.status)
                 if response.status != 200:
-                    raise VerizonConnectionError(
+                    raise VerizonNoTokenError(
                         f"Could not get login token (HTTP {response.status})"
                     )
                 text = await response.text()
@@ -267,14 +275,14 @@ class VerizonRouterAPI:
         try:
             data = json.loads(text)
         except json.JSONDecodeError as err:
-            raise VerizonConnectionError(
+            raise VerizonNoTokenError(
                 f"Could not get login token (response is not JSON: {err})"
             ) from err
 
         token = data.get("loginToken") if isinstance(data, dict) else None
         if not token:
             keys = sorted(data) if isinstance(data, dict) else []
-            raise VerizonConnectionError(
+            raise VerizonNoTokenError(
                 f"Could not get login token: No loginToken in response (keys: {keys})"
             )
         _LOGGER.debug("Successfully retrieved login token")
@@ -373,6 +381,27 @@ class VerizonRouterAPI:
                 _LOGGER.debug("Logout response status: %s", response.status)
         except Exception as err:  # pylint: disable=broad-except
             _LOGGER.debug("Logout request failed: %s", err)
+
+    async def is_chr30a(self) -> bool:
+        """Return True if the router is a CHR30A, which needs another integration.
+
+        Sends no credentials, so it can't count as a failed login. Never raises.
+        """
+        try:
+            async with aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(ssl=self._ssl_context),
+                timeout=aiohttp.ClientTimeout(total=10),
+            ) as session, session.post(
+                f"{self.router_url.rstrip('/')}{CHR30A_TOKEN_PATH}",
+                headers={"Content-Type": "application/json"},
+            ) as response:
+                if response.status != 200:
+                    return False
+                data = json.loads(await response.text())
+        except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError) as err:
+            _LOGGER.debug("CHR30A check failed: %s", err)
+            return False
+        return isinstance(data, dict) and "failedCount" in data
 
     async def validate_credentials(self) -> None:
         """Log in once and log out again.

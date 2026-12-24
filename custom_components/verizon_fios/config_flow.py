@@ -15,6 +15,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 
 from .const import (
+    CHR30A_INTEGRATION_URL,
     CONF_ROUTER_URL,
     CONF_UPDATE_INTERVAL,
     DEFAULT_ROUTER_URL,
@@ -26,6 +27,7 @@ from .const import (
 from .verizon_api import (
     VerizonAuthError,
     VerizonConnectionError,
+    VerizonNoTokenError,
     VerizonRouterAPI,
     VerizonRouterError,
     router_id_from_data,
@@ -34,6 +36,9 @@ from .verizon_api import (
 _LOGGER = logging.getLogger(__name__)
 
 _MAC_ID = re.compile(r"^[0-9a-f]{12}$")
+
+# Used by the "chr30a" error, which any step that probes the router can show
+_PLACEHOLDERS = {"chr30a_url": CHR30A_INTEGRATION_URL}
 
 
 async def _async_probe(
@@ -50,6 +55,13 @@ async def _async_probe(
     except VerizonAuthError as err:
         _LOGGER.warning("Router rejected the credentials: %s", err)
         return "invalid_auth", None
+    except VerizonNoTokenError as err:
+        # Not a CR1000A login page, and no login was attempted.
+        if await api.is_chr30a():
+            _LOGGER.warning("The router is a CHR30A, which is not supported")
+            return "chr30a", None
+        _LOGGER.warning("Could not connect to the router: %s", err)
+        return "cannot_connect", None
     except (
         VerizonConnectionError,
         aiohttp.ClientError,
@@ -126,6 +138,7 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="user",
             data_schema=data_schema,
             errors=errors,
+            description_placeholders=_PLACEHOLDERS,
         )
 
     async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> FlowResult:
@@ -167,6 +180,7 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             ),
             errors=errors,
             description_placeholders={
+                **_PLACEHOLDERS,
                 "router_url": entry.data.get(CONF_ROUTER_URL, DEFAULT_ROUTER_URL)
             },
         )
@@ -218,6 +232,7 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             ),
             errors=errors,
+            description_placeholders=_PLACEHOLDERS,
         )
 
 
