@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Has to match the version Home Assistant pins, not the newest one.
+      # Bump it by hand when the test plugin moves to a newer Home Assistant.
+      - dependency-name: habluetooth
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
