@@ -8,8 +8,44 @@ import re
 from typing import Any
 
 from homeassistant.components.sensor import SensorStateClass
+from homeassistant.const import EntityCategory
 
 from .extenders import iter_extenders
+
+# Matched against the end of the sensor ID, so they cover the router and
+# every extender.
+_DIAGNOSTIC = (
+    "_firmware",
+    "_uptime_hours",
+    "_uptime_days",
+    "_cpu_usage",
+    "_cpu_user",
+    "_cpu_system",
+    "_cpu_idle",
+    "_memory_usage_pct",
+    "_memory_used_mb",
+    "_memory_free_mb",
+    "_memory_total_mb",
+)
+_DISABLED_BY_DEFAULT = (
+    "_cpu_user",
+    "_cpu_system",
+    "_cpu_idle",
+    "_min_signal",
+    "_max_signal",
+    "_total_retries",
+    "_total_errors",
+)
+
+
+def entity_category(sensor_id: str) -> EntityCategory | None:
+    """Return the entity category for a sensor ID."""
+    return EntityCategory.DIAGNOSTIC if sensor_id.endswith(_DIAGNOSTIC) else None
+
+
+def enabled_by_default(sensor_id: str) -> bool:
+    """Return False for detail sensors that a new install starts without."""
+    return not sensor_id.endswith(_DISABLED_BY_DEFAULT)
 
 
 def process_router_data(data: dict[str, Any]) -> dict[str, dict]:
