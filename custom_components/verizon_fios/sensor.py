@@ -3,7 +3,7 @@
 import logging
 
 from homeassistant.components.sensor import SensorEntity, SensorStateClass
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import VerizonConfigEntry, VerizonRouterCoordinator
@@ -23,10 +23,16 @@ async def async_setup_entry(
     """Set up Verizon FiOS Router sensors."""
     coordinator = entry.runtime_data
 
-    sensors = []
+    known_ids: set[str] = set()
 
-    for sensor_id, sensor_data in coordinator.processed_data.items():
-        sensors.append(
+    @callback
+    def _add_new_sensors() -> None:
+        """Add a sensor for every ID that hasn't been seen since setup."""
+        new_ids = coordinator.processed_data.keys() - known_ids
+        if not new_ids:
+            return
+        known_ids.update(new_ids)
+        async_add_entities(
             VerizonRouterSensor(
                 coordinator,
                 entry,
@@ -38,9 +44,13 @@ async def async_setup_entry(
                 sensor_data.get("device_key"),
                 sensor_data.get("state_class"),
             )
+            for sensor_id, sensor_data in coordinator.processed_data.items()
+            if sensor_id in new_ids
         )
 
-    async_add_entities(sensors)
+    _add_new_sensors()
+    # An extender or band can appear after setup
+    entry.async_on_unload(coordinator.async_add_listener(_add_new_sensors))
 
 
 class VerizonRouterSensor(VerizonEntity, SensorEntity):
