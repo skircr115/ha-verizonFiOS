@@ -559,9 +559,9 @@ def _process_station_info(sensors: dict, stations: list, nodes: list) -> None:
 
         # WiFi standard
         mode = station.get("mode", "")
-        if mode in ["2", "5"]:
+        if mode in ["2", "5", "7"]:  # 7 is 802.11n on 5 GHz
             wifi_standards["wifi_4"] += 1
-        elif mode in ["6", "7", "8", "9"]:
+        elif mode in ["6", "8", "9"]:
             wifi_standards["wifi_5"] += 1
         elif mode == "11":
             if "6G" in connect_type:

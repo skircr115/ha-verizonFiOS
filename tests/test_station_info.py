@@ -117,13 +117,14 @@ def test_wifi_standards() -> None:
         [
             _station(ROUTER_MAC, "2.4G", mode="2"),
             _station(ROUTER_MAC, "2.4G", mode="5"),
+            _station(ROUTER_MAC, "5G", mode="7"),
             _station(ROUTER_MAC, "5G", mode="8"),
             _station(ROUTER_MAC, "5G", mode="11"),
             _station(ROUTER_MAC, "6G", mode="11"),
             _station(ROUTER_MAC, "5G", mode="99"),
         ]
     )
-    assert sensors["router_devices_wifi_4"]["value"] == 2
+    assert sensors["router_devices_wifi_4"]["value"] == 3
     assert sensors["router_devices_wifi_5"]["value"] == 1
     assert sensors["router_devices_wifi_6"]["value"] == 1
     assert sensors["router_devices_wifi_6e"]["value"] == 1
