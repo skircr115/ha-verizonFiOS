@@ -64,7 +64,7 @@ async def test_empty_poll_marks_entities_unavailable(
     await hass.async_block_till_done()
     assert entry.state is config_entries.ConfigEntryState.LOADED
 
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    coordinator = entry.runtime_data
     states_before = [
         s for s in hass.states.async_all("sensor") if s.state != "unavailable"
     ]

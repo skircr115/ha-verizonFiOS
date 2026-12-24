@@ -34,10 +34,15 @@ def _interval_minutes(options: Mapping[str, Any]) -> int:
     return max(minutes, MIN_UPDATE_INTERVAL_MINUTES)
 
 
-class VerizonRouterCoordinator(DataUpdateCoordinator):
+type VerizonConfigEntry = ConfigEntry["VerizonRouterCoordinator"]
+
+
+class VerizonRouterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Class to manage fetching Verizon Router data."""
 
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+    config_entry: VerizonConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: VerizonConfigEntry) -> None:
         """Initialize the coordinator."""
         self.api = VerizonRouterAPI(
             entry.data[CONF_ROUTER_URL],
@@ -54,6 +59,7 @@ class VerizonRouterCoordinator(DataUpdateCoordinator):
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=entry,
             name=DOMAIN,
             update_interval=timedelta(minutes=_interval_minutes(entry.options)),
         )

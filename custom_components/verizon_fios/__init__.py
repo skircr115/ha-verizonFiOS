@@ -2,13 +2,12 @@
 
 import logging
 
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_ROUTER_URL, DOMAIN
+from .coordinator import VerizonConfigEntry, VerizonRouterCoordinator
 from .verizon_api import router_id_from_data
-from .coordinator import VerizonRouterCoordinator
 from .extenders import async_migrate_extender_ids
 
 _LOGGER = logging.getLogger(__name__)
@@ -16,7 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR]
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: VerizonConfigEntry) -> bool:
     """Set up Verizon FiOS Router from a config entry."""
     coordinator = VerizonRouterCoordinator(hass, entry)
 
@@ -27,8 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     topology = (coordinator.data or {}).get("topology") or {}
     async_migrate_extender_ids(hass, entry, topology.get("nodes") or [])
 
-    hass.data.setdefault(DOMAIN, {})
-    hass.data[DOMAIN][entry.entry_id] = coordinator
+    entry.runtime_data = coordinator
 
     _async_use_router_id(hass, entry, coordinator.data)
 
@@ -42,7 +40,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 def _async_use_router_id(
-    hass: HomeAssistant, entry: ConfigEntry, data: dict | None
+    hass: HomeAssistant, entry: VerizonConfigEntry, data: dict | None
 ) -> None:
     """Key the config entry on the router's MAC instead of its URL.
 
@@ -64,13 +62,13 @@ def _async_use_router_id(
 
 
 async def _async_reload_on_options_update(
-    hass: HomeAssistant, entry: ConfigEntry
+    hass: HomeAssistant, entry: VerizonConfigEntry
 ) -> None:
     """Reload config entry when options change."""
     await hass.config_entries.async_reload(entry.entry_id)
 
 
-async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_migrate_entry(hass: HomeAssistant, entry: VerizonConfigEntry) -> bool:
     """Migrate an old config entry.
 
     1.1 -> 1.2: before v1.5.0, Configure saved the router URL and credentials
@@ -96,11 +94,6 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: VerizonConfigEntry) -> bool:
     """Unload a config entry."""
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-
-    if unload_ok:
-        hass.data[DOMAIN].pop(entry.entry_id)
-
-    return unload_ok
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

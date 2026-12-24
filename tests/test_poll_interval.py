@@ -131,7 +131,7 @@ async def test_saving_options_reloads_with_new_interval(
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert entry.state is config_entries.ConfigEntryState.LOADED
-    assert hass.data[DOMAIN][entry.entry_id].update_interval == timedelta(hours=4)
+    assert entry.runtime_data.update_interval == timedelta(hours=4)
 
     # the sensor platform really loaded (not just the coordinator)
     registry = er.async_get(hass)
@@ -149,7 +149,7 @@ async def test_saving_options_reloads_with_new_interval(
     await hass.async_block_till_done()
 
     assert entry.state is config_entries.ConfigEntryState.LOADED
-    assert hass.data[DOMAIN][entry.entry_id].update_interval == timedelta(minutes=10)
+    assert entry.runtime_data.update_interval == timedelta(minutes=10)
     assert hass.states.get(entity_id).state == "TestRouter"
     assert "Error while setting up" not in caplog.text
 
