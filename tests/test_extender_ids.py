@@ -13,7 +13,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.verizon_fios.const import DOMAIN
 from custom_components.verizon_fios.extenders import extender_key, normalize_mac
-from custom_components.verizon_fios.sensor import _process_router_data
+from custom_components.verizon_fios.processing import process_router_data
 
 ROUTER = {"device_mac": "AA:AA:AA:AA:AA:01", "sta_num": "10", "cpuU": "1", "cpuS": "1"}
 EXT_A = {
@@ -69,8 +69,8 @@ def test_extender_without_mac_falls_back_to_position() -> None:
 
 def test_sensor_ids_follow_the_extender_not_its_position() -> None:
     """Reordering the router's node list must not swap extender values."""
-    first = _process_router_data({"topology": {"nodes": [ROUTER, EXT_A, EXT_B]}})
-    swapped = _process_router_data({"topology": {"nodes": [ROUTER, EXT_B, EXT_A]}})
+    first = process_router_data({"topology": {"nodes": [ROUTER, EXT_A, EXT_B]}})
+    swapped = process_router_data({"topology": {"nodes": [ROUTER, EXT_B, EXT_A]}})
     for data in (first, swapped):
         assert data[f"{KEY_A}_connected_devices"]["value"] == 3
         assert data[f"{KEY_B}_connected_devices"]["value"] == 7
@@ -88,7 +88,7 @@ def test_station_band_sensors_use_the_mac_key() -> None:
             {"parent_mac": EXT_A["device_mac"], "connect_type": "2.4G"},
         ]
     }
-    data = _process_router_data(
+    data = process_router_data(
         {"topology": {"nodes": [ROUTER, EXT_A, EXT_B]}, "station_info": stations}
     )
     assert data[f"{KEY_B}_devices_5g"]["value"] == 2
@@ -213,6 +213,4 @@ async def test_device_migration_avoids_deprecated_registry_lookup(
     assert entry.state is config_entries.ConfigEntryState.LOADED
 
     assert dev_reg.async_get(moving.id).identifiers == {(DOMAIN, f"{eid}_{KEY_A}")}
-    assert dev_reg.async_get(stuck.id).identifiers == {
-        (DOMAIN, f"{eid}_extender_2")
-    }
+    assert dev_reg.async_get(stuck.id).identifiers == {(DOMAIN, f"{eid}_extender_2")}

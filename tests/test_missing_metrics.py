@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from custom_components.verizon_fios.sensor import _process_router_data, _to_int
+from custom_components.verizon_fios.processing import _to_int, process_router_data
 
 EXT = "extender_aaaaaaaaaa02"  # extenders are keyed by MAC
 
@@ -32,7 +32,7 @@ FULL_EXTENDER = {
 
 
 def _sensors(*nodes: dict) -> dict[str, dict]:
-    return _process_router_data({"topology": {"nodes": list(nodes)}})
+    return process_router_data({"topology": {"nodes": list(nodes)}})
 
 
 def test_full_node_values_are_unchanged() -> None:

@@ -18,6 +18,7 @@ from .const import (
     DOMAIN,
     MIN_UPDATE_INTERVAL_MINUTES,
 )
+from .processing import process_router_data
 from .verizon_api import VerizonAuthError, VerizonRouterAPI
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,11 +51,9 @@ class VerizonRouterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             entry.data[CONF_PASSWORD],
         )
 
-        # Cache for processed sensor definitions. Populated lazily by the first
-        # sensor that reads native_value after an update, then shared by all
-        # sensors for the remainder of that cycle. Invalidated here each time
-        # fresh raw data arrives so that the next read triggers reprocessing.
-        self.processed_data: dict[str, dict] | None = None
+        # Sensor definitions built from the latest successful update; the
+        # sensors read their values from here.
+        self.processed_data: dict[str, dict] = {}
 
         super().__init__(
             hass,
@@ -68,11 +67,12 @@ class VerizonRouterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Fetch data from API."""
         try:
             data = await self.api.fetch_router_data()
-            # Invalidate processed cache — sensors will repopulate on next access
-            self.processed_data = None
-            return data
         except VerizonAuthError as err:
             # Starts Home Assistant's re-authentication flow
             raise ConfigEntryAuthFailed(str(err)) from err
         except Exception as err:
             raise UpdateFailed(f"Error communicating with router: {err}") from err
+        self.processed_data = await self.hass.async_add_executor_job(
+            process_router_data, data
+        )
+        return data
