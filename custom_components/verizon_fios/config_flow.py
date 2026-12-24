@@ -1,9 +1,12 @@
 """Config flow for Verizon FiOS Router integration."""
 
+import asyncio
 from collections.abc import Mapping
 import logging
+import re
 from typing import Any
 
+import aiohttp
 import voluptuous as vol
 
 from homeassistant import config_entries
@@ -22,6 +25,7 @@ from .const import (
 )
 from .verizon_api import (
     VerizonAuthError,
+    VerizonConnectionError,
     VerizonRouterAPI,
     VerizonRouterError,
     router_id_from_data,
@@ -29,46 +33,60 @@ from .verizon_api import (
 
 _LOGGER = logging.getLogger(__name__)
 
+_MAC_ID = re.compile(r"^[0-9a-f]{12}$")
 
-async def _async_validate(router_url: str, username: str, password: str) -> str | None:
-    """Try to log in. Return None on success, or an error key for the form."""
+
+async def _async_probe(
+    router_url: str, username: str, password: str
+) -> tuple[str | None, str | None]:
+    """Log in once and read the router's MAC.
+
+    Returns (error, router_id): error is None on success or an error key for
+    the form, and router_id is the router's MAC, or None if it can't be read.
+    """
     api = VerizonRouterAPI(router_url, username, password)
     try:
-        await api.validate_credentials()
+        data = await api.fetch_router_data()
     except VerizonAuthError as err:
         _LOGGER.warning("Router rejected the credentials: %s", err)
-        return "invalid_auth"
-    except VerizonRouterError as err:
+        return "invalid_auth", None
+    except (
+        VerizonConnectionError,
+        aiohttp.ClientError,
+        asyncio.TimeoutError,
+        OSError,
+    ) as err:
         _LOGGER.warning("Could not connect to the router: %s", err)
-        return "cannot_connect"
+        return "cannot_connect", None
+    except VerizonRouterError as err:
+        # Logged in, but the data couldn't be read: the credentials are good.
+        _LOGGER.debug("Could not read the router's MAC: %s", err)
+        return None, None
     except Exception:  # pylint: disable=broad-except
         _LOGGER.exception("Unexpected error while testing the router connection")
-        return "unknown"
-    return None
+        return "unknown", None
+    return None, router_id_from_data(data)
 
 
-async def _async_router_id(router_url: str, username: str, password: str) -> str:
-    """Return the router's MAC as a stable ID, or the URL if it can't be read."""
-    api = VerizonRouterAPI(router_url, username, password)
-    try:
-        router_id = router_id_from_data(await api.fetch_router_data())
-    except Exception as err:  # pylint: disable=broad-except
-        _LOGGER.debug("Could not read the router's MAC, using the URL: %s", err)
-        router_id = None
-    return router_id or router_url
+def _is_router_id(unique_id: str | None) -> bool:
+    """Return True if the entry is keyed on a router MAC (not a URL)."""
+    return bool(unique_id) and _MAC_ID.match(unique_id) is not None
 
 
 class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Verizon FiOS Router."""
 
     VERSION = 1
+    # 1.2: URL and credentials live only in entry data; options hold only the
+    # poll interval (see async_migrate_entry).
+    MINOR_VERSION = 2
 
     @staticmethod
     def async_get_options_flow(
         config_entry: config_entries.ConfigEntry,
     ) -> config_entries.OptionsFlow:
         """Return the options flow handler."""
-        return VerizonFiOSOptionsFlow(config_entry)
+        return VerizonFiOSOptionsFlow()
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -78,7 +96,7 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
         if user_input is not None:
             _LOGGER.debug("Testing connection to %s", user_input[CONF_ROUTER_URL])
-            error = await _async_validate(
+            error, router_id = await _async_probe(
                 user_input[CONF_ROUTER_URL],
                 user_input[CONF_USERNAME],
                 user_input[CONF_PASSWORD],
@@ -86,13 +104,7 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             if error is None:
                 # The router's MAC, so the same router at a new IP address
                 # is recognised as already configured.
-                await self.async_set_unique_id(
-                    await _async_router_id(
-                        user_input[CONF_ROUTER_URL],
-                        user_input[CONF_USERNAME],
-                        user_input[CONF_PASSWORD],
-                    )
-                )
+                await self.async_set_unique_id(router_id or user_input[CONF_ROUTER_URL])
                 self._abort_if_unique_id_configured()
                 _LOGGER.info("Successfully connected to router")
                 return self.async_create_entry(
@@ -125,30 +137,21 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     ) -> FlowResult:
         """Ask for new credentials and check them against the router."""
         entry = self._get_reauth_entry()
-        # Options (from Configure) override the original data, as in the
-        # coordinator, so check against what the integration actually uses.
-        current = {**entry.data, **entry.options}
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            error = await _async_validate(
-                current[CONF_ROUTER_URL],
+            error, _router_id = await _async_probe(
+                entry.data[CONF_ROUTER_URL],
                 user_input[CONF_USERNAME],
                 user_input[CONF_PASSWORD],
             )
             if error is None:
-                new_credentials = {
-                    CONF_USERNAME: user_input[CONF_USERNAME],
-                    CONF_PASSWORD: user_input[CONF_PASSWORD],
-                }
-                options = dict(entry.options)
-                # Credentials saved via Configure take precedence, so update
-                # them there too or the old password would still win.
-                for key, value in new_credentials.items():
-                    if key in options:
-                        options[key] = value
                 return self.async_update_reload_and_abort(
-                    entry, data_updates=new_credentials, options=options
+                    entry,
+                    data_updates={
+                        CONF_USERNAME: user_input[CONF_USERNAME],
+                        CONF_PASSWORD: user_input[CONF_PASSWORD],
+                    },
                 )
             errors["base"] = error
 
@@ -157,88 +160,101 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {
                     vol.Required(
-                        CONF_USERNAME, default=current.get(CONF_USERNAME, "admin")
+                        CONF_USERNAME, default=entry.data.get(CONF_USERNAME, "admin")
                     ): str,
                     vol.Required(CONF_PASSWORD): str,
                 }
             ),
             errors=errors,
             description_placeholders={
-                "router_url": current.get(CONF_ROUTER_URL, DEFAULT_ROUTER_URL)
+                "router_url": entry.data.get(CONF_ROUTER_URL, DEFAULT_ROUTER_URL)
             },
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Change the router URL or credentials of an existing entry."""
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            # A blank password keeps the saved one, so it never has to be
+            # sent to the browser as the field's default.
+            password = user_input.get(CONF_PASSWORD) or entry.data[CONF_PASSWORD]
+            error, router_id = await _async_probe(
+                user_input[CONF_ROUTER_URL], user_input[CONF_USERNAME], password
+            )
+            if error is None:
+                if (
+                    router_id
+                    and _is_router_id(entry.unique_id)
+                    and router_id != entry.unique_id
+                ):
+                    return self.async_abort(reason="wrong_router")
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={
+                        CONF_ROUTER_URL: user_input[CONF_ROUTER_URL],
+                        CONF_USERNAME: user_input[CONF_USERNAME],
+                        CONF_PASSWORD: password,
+                    },
+                )
+            errors["base"] = error
+
+        current = user_input or entry.data
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_ROUTER_URL,
+                        default=current.get(CONF_ROUTER_URL, DEFAULT_ROUTER_URL),
+                    ): str,
+                    vol.Required(
+                        CONF_USERNAME, default=current.get(CONF_USERNAME, "admin")
+                    ): str,
+                    vol.Optional(CONF_PASSWORD): str,
+                }
+            ),
+            errors=errors,
         )
 
 
 class VerizonFiOSOptionsFlow(config_entries.OptionsFlow):
-    """Handle options for Verizon FiOS Router (post-install credential/URL changes)."""
+    """Options for Verizon FiOS Router: the poll interval.
 
-    def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
-        """Initialize options flow."""
-        self._config_entry = config_entry
+    The router URL and credentials are changed with Reconfigure instead.
+    """
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Manage the options."""
-        errors = {}
-
-        # Current effective values: options override data
-        current = {**self._config_entry.data, **self._config_entry.options}
-
         if user_input is not None:
-            _LOGGER.debug(
-                "Options flow: testing connection to %s",
-                user_input[CONF_ROUTER_URL],
-            )
-            error = await _async_validate(
-                user_input[CONF_ROUTER_URL],
-                user_input[CONF_USERNAME],
-                user_input[CONF_PASSWORD],
-            )
-            if error is None:
-                _LOGGER.info("Options flow: connection verified, saving options")
-                return self.async_create_entry(title="", data=user_input)
-            errors["base"] = error
-
-        data_schema = vol.Schema(
-            {
-                vol.Required(
-                    CONF_ROUTER_URL,
-                    default=current.get(CONF_ROUTER_URL, DEFAULT_ROUTER_URL),
-                ): str,
-                vol.Required(
-                    CONF_USERNAME,
-                    default=current.get(CONF_USERNAME, "admin"),
-                ): str,
-                vol.Required(
-                    CONF_PASSWORD,
-                    default=current.get(CONF_PASSWORD, ""),
-                ): str,
-                vol.Required(
-                    CONF_UPDATE_INTERVAL,
-                    default=current.get(
-                        CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_MINUTES
-                    ),
-                ): vol.All(
-                    selector.NumberSelector(
-                        selector.NumberSelectorConfig(
-                            min=MIN_UPDATE_INTERVAL_MINUTES,
-                            max=MAX_UPDATE_INTERVAL_MINUTES,
-                            step=1,
-                            unit_of_measurement="min",
-                            mode=selector.NumberSelectorMode.BOX,
-                        )
-                    ),
-                    vol.Coerce(int),
-                ),
-            }
-        )
+            return self.async_create_entry(data=user_input)
 
         return self.async_show_form(
             step_id="init",
-            data_schema=data_schema,
-            errors=errors,
-            description_placeholders={
-                "router_url": current.get(CONF_ROUTER_URL, DEFAULT_ROUTER_URL),
-            },
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_UPDATE_INTERVAL,
+                        default=self.config_entry.options.get(
+                            CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_MINUTES
+                        ),
+                    ): vol.All(
+                        selector.NumberSelector(
+                            selector.NumberSelectorConfig(
+                                min=MIN_UPDATE_INTERVAL_MINUTES,
+                                max=MAX_UPDATE_INTERVAL_MINUTES,
+                                step=1,
+                                unit_of_measurement="min",
+                                mode=selector.NumberSelectorMode.BOX,
+                            )
+                        ),
+                        vol.Coerce(int),
+                    ),
+                }
+            ),
         )

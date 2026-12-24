@@ -92,26 +92,6 @@ async def test_user_step_reports_cannot_connect(hass: HomeAssistant) -> None:
     assert result["errors"] == {"base": "cannot_connect"}
 
 
-async def test_options_step_reports_invalid_auth(
-    hass: HomeAssistant, fake_router
-) -> None:
-    entry = _entry(fake_router.url)
-    entry.add_to_hass(hass)
-    fake_router.accept_login = False
-    result = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        result["flow_id"],
-        {
-            "router_url": fake_router.url,
-            "username": "admin",
-            "password": "wrong",
-            "update_interval": 240,
-        },
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "invalid_auth"}
-
-
 # -- reauth ---------------------------------------------------------------------
 
 
@@ -154,16 +134,10 @@ async def test_rejected_password_while_running_starts_reauth(
     assert len(_reauth_flows(hass, entry)) == 1
 
 
-@pytest.mark.parametrize("password_in_options", [False, True])
 async def test_reauth_updates_credentials_and_reloads(
-    hass: HomeAssistant, fake_router, password_in_options: bool
+    hass: HomeAssistant, fake_router
 ) -> None:
-    options = (
-        {"router_url": fake_router.url, "username": "admin", "password": "old"}
-        if password_in_options
-        else {}
-    )
-    entry = _entry(fake_router.url, **options)
+    entry = _entry(fake_router.url)
     entry.add_to_hass(hass)
     fake_router.accept_login = False
     await hass.config_entries.async_setup(entry.entry_id)
@@ -186,8 +160,5 @@ async def test_reauth_updates_credentials_and_reloads(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "reauth_successful"
     assert entry.data["password"] == "new"
-    if password_in_options:
-        assert entry.options["password"] == "new"
-    else:
-        assert "password" not in entry.options
+    assert "password" not in entry.options
     assert entry.state is config_entries.ConfigEntryState.LOADED

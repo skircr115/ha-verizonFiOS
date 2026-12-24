@@ -98,12 +98,7 @@ async def test_options_flow_saves_interval(hass: HomeAssistant, fake_router) -> 
 
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {
-            "router_url": fake_router.url,
-            "username": "admin",
-            "password": "pw",
-            "update_interval": 30,
-        },
+        {"update_interval": 30},
     )
     assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
     assert entry.options["update_interval"] == 30
@@ -121,12 +116,7 @@ async def test_options_flow_rejects_out_of_range(
     with pytest.raises(data_entry_flow.InvalidData):
         await hass.config_entries.options.async_configure(
             result["flow_id"],
-            {
-                "router_url": fake_router.url,
-                "username": "admin",
-                "password": "pw",
-                "update_interval": bad,
-            },
+            {"update_interval": bad},
         )
     assert "update_interval" not in entry.options
 
@@ -154,12 +144,7 @@ async def test_saving_options_reloads_with_new_interval(
     result = await _open_options(hass, entry)
     await hass.config_entries.options.async_configure(
         result["flow_id"],
-        {
-            "router_url": fake_router.url,
-            "username": "admin",
-            "password": "pw",
-            "update_interval": 10,
-        },
+        {"update_interval": 10},
     )
     await hass.async_block_till_done()
 

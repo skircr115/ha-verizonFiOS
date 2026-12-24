@@ -41,20 +41,22 @@ A comprehensive Home Assistant integration for Verizon FiOS CR1000A and CE1000A 
 
 ### Updating Credentials or Router IP After Installation
 
-If your router's IP address changes (e.g. after a network reconfiguration) or you update your admin password, you can reconfigure the integration without removing and re-adding it:
+If your router's IP address changes (e.g. after a network reconfiguration) or you update your admin password, you can change them without removing and re-adding the integration:
 
 1. Go to **Settings** → **Devices & Services**
-2. Find **Verizon FiOS Router** and click **Configure**
-3. Update the Router URL, username, and/or password
-4. Click **Submit** — the integration validates the new connection before saving
+2. Find **Verizon FiOS Router**, open its **⋮** menu and click **Reconfigure**
+3. Update the Router URL and/or username. Type a new password only if it changed; leave the field blank to keep the saved one
+4. Click **Submit**. The integration checks the new connection before saving
 
 If the connection test passes, the integration reloads automatically with the new settings. No Home Assistant restart is required. If the test fails, the form stays open with an error so you can correct it before retrying: **The router rejected the username or password** means the credentials are wrong, and **Failed to connect to the router** means the URL is wrong or the router can't be reached.
 
-The integration is tied to your router by its MAC address, not its URL, so changing the URL here keeps the same entry, devices and entities. Adding the same router a second time under a different address is detected as already configured.
+The integration is tied to your router by its MAC address, not its URL, so changing the URL here keeps the same entry, devices and entities. If the new URL reaches a different router, Reconfigure stops with an error; use **Add Integration** to add a second router. Adding the same router a second time under a different address is detected as already configured.
+
+**Configure** holds only the update interval (see [Update Frequency](#update-frequency)).
 
 #### Changed your router password?
 
-If the router starts rejecting the saved password, Home Assistant shows a **Reauthenticate** prompt for Verizon FiOS Router under **Settings** → **Devices & Services** (it also appears in notifications). Click it, enter the current username and password, and the integration reloads with them. You can also use **Configure** as above.
+If the router starts rejecting the saved password, Home Assistant shows a **Reauthenticate** prompt for Verizon FiOS Router under **Settings** → **Devices & Services** (it also appears in notifications). Click it, enter the current username and password, and the integration reloads with them. You can also use **Reconfigure** as above.
 
 > **Note on extenders:** Extender discovery is automatic — the integration finds CE1000A units from the router's topology data. Updating the router URL is all that's needed; there is no separate extender setup.
 
@@ -118,7 +120,7 @@ The integration fetches data from:
 
 - ✅ All communication is local (no cloud required)
 - ✅ Read-only operations (doesn't change router settings)
-- ⚠️ **Your router admin password is stored in Home Assistant's config entry** (`.storage/core.config_entries`), in plain text like other integration credentials. It is saved again in the entry's options if you change it via **Configure**. Anyone with access to your Home Assistant configuration folder or backups can read it, so protect them accordingly.
+- ⚠️ **Your router admin password is stored in Home Assistant's config entry** (`.storage/core.config_entries`), in plain text like other integration credentials. Anyone with access to your Home Assistant configuration folder or backups can read it, so protect them accordingly.
 - ⚠️ **TLS certificate verification is disabled.** Requests use HTTPS, but the router's certificate is self-signed, so the integration does not verify it. This is a common tradeoff for local routers, but it means the connection is encrypted without proof that you are talking to your router. Use it only on a network you trust.
 - ⚠️ Debug logs can contain details about your setup. Review them before posting them publicly.
 
@@ -131,7 +133,7 @@ The integration fetches data from:
 
 ### Router IP Changed
 
-If your router's IP address changed and the integration is showing unavailable sensors, use **Configure** (see [Updating Credentials or Router IP After Installation](#updating-credentials-or-router-ip-after-installation)) to update it rather than removing and re-adding the integration. The entry is tied to the router's MAC address, so the URL change keeps all your devices and entities.
+If your router's IP address changed and the integration is showing unavailable sensors, use **Reconfigure** (see [Updating Credentials or Router IP After Installation](#updating-credentials-or-router-ip-after-installation)) to update it rather than removing and re-adding the integration. The entry is tied to the router's MAC address, so the URL change keeps all your devices and entities.
 
 ### Missing Sensors
 
