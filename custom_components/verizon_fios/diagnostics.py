@@ -20,11 +20,13 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.loader import async_get_integration
 
-from .const import CONF_ROUTER_URL, DOMAIN
+from .const import CONF_ROUTER_URL, CONF_TRACKED_DEVICES, DOMAIN
 
-TO_REDACT = {CONF_PASSWORD, CONF_USERNAME, CONF_ROUTER_URL}
+# The tracked devices are MAC addresses
+TO_REDACT = {CONF_PASSWORD, CONF_USERNAME, CONF_ROUTER_URL, CONF_TRACKED_DEVICES}
 
 _MAX_RECORDS = 500
 # Plain identifier-style field names only. This keeps out anything that is
@@ -98,6 +100,25 @@ def _hardware_model(data: dict[str, Any]) -> str | None:
     return None if model is None else "unrecognised"
 
 
+def _coordinator_status(
+    coordinator: DataUpdateCoordinator[Any], router_url: str | None
+) -> dict[str, Any]:
+    interval = coordinator.update_interval
+    last_exception = getattr(coordinator, "last_exception", None)
+    return {
+        "last_update_success": coordinator.last_update_success,
+        "update_interval_seconds": interval.total_seconds() if interval else None,
+        "last_exception": (
+            {
+                "type": type(last_exception).__name__,
+                "message": _scrub(str(last_exception), router_url),
+            }
+            if last_exception
+            else None
+        ),
+    }
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> dict[str, Any]:
@@ -124,8 +145,6 @@ async def async_get_config_entry_diagnostics(
         return result
 
     router_url = entry.data.get(CONF_ROUTER_URL)
-    last_exception = getattr(coordinator, "last_exception", None)
-    interval = coordinator.update_interval
     data = coordinator.data if isinstance(coordinator.data, dict) else {}
 
     topology = data.get("topology")
@@ -133,18 +152,17 @@ async def async_get_config_entry_diagnostics(
     devices = _records(data.get("known_devices"), "known_devices")
     stations = _records(data.get("station_info"), "stations")
 
-    result["coordinator"] = {
-        "last_update_success": coordinator.last_update_success,
-        "update_interval_seconds": interval.total_seconds() if interval else None,
-        "last_exception": (
-            {
-                "type": type(last_exception).__name__,
-                "message": _scrub(str(last_exception), router_url),
-            }
-            if last_exception
-            else None
-        ),
-    }
+    result["coordinator"] = _coordinator_status(coordinator, router_url)
+    tracker = coordinator.tracker
+    result["tracker"] = (
+        _coordinator_status(tracker, router_url)
+        | {
+            "tracked_devices": len(tracker.tracked),
+            "found_in_device_list": sum(mac in tracker.data for mac in tracker.tracked),
+        }
+        if tracker
+        else None
+    )
     result["router"] = {
         "hardware_model": _hardware_model(data),
         "extender_count": max(len(nodes) - 1, 0),

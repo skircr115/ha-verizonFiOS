@@ -68,7 +68,7 @@ async def test_options_form_does_not_send_the_password(
     result = await hass.config_entries.options.async_init(entry.entry_id)
 
     fields = [str(key) for key in result["data_schema"].schema]
-    assert fields == ["update_interval"]
+    assert not {"router_url", "username", "password"} & set(fields)
     assert "saved" not in repr(result)
 
 

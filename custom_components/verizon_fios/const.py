@@ -20,3 +20,14 @@ DEFAULT_UPDATE_INTERVAL_MINUTES = UPDATE_INTERVAL // 60
 # Lower bound so a short interval can't hammer the router
 MIN_UPDATE_INTERVAL_MINUTES = 5
 MAX_UPDATE_INTERVAL_MINUTES = 1440
+
+# Options flow: presence tracking. The defaults follow Home Assistant's own
+# router trackers, which wait 180 seconds before a device counts as away.
+CONF_TRACKED_DEVICES = "tracked_devices"
+CONF_TRACKER_INTERVAL = "tracker_interval"
+DEFAULT_TRACKER_INTERVAL_SECONDS = 30
+MIN_TRACKER_INTERVAL_SECONDS = 10
+MAX_TRACKER_INTERVAL_SECONDS = 600
+CONF_AWAY_TIMEOUT = "away_timeout"
+DEFAULT_AWAY_TIMEOUT_SECONDS = 180
+MAX_AWAY_TIMEOUT_SECONDS = 3600

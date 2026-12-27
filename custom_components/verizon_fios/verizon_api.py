@@ -62,6 +62,19 @@ def router_id_from_data(data: dict[str, Any] | None) -> str | None:
     return mac if _MAC_HEX.match(mac) else None
 
 
+def _is_session_limit(body: str) -> bool:
+    """Return True if a 403 login answer means the router has no free session.
+
+    The quantum-gateway library reads the same answer: ``flag`` 2, along with
+    ``maxsession``.
+    """
+    try:
+        data = json.loads(body)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and str(data.get("flag")) == "2"
+
+
 class VerizonRouterAPI:
     """Handle Verizon Router API communication."""
 
@@ -79,6 +92,8 @@ class VerizonRouterAPI:
         # True while cgi_owl.js keeps failing, so the fallback warning is
         # logged once when it starts failing, not on every poll.
         self._owl_failing = False
+        # Stays logged in between device list polls (see fetch_device_data)
+        self._device_session: aiohttp.ClientSession | None = None
 
     def _arc_md5(self, text: str) -> str:
         """Verizon's custom ArcMD5 hash: MD5 -> SHA512."""
@@ -263,8 +278,8 @@ class VerizonRouterAPI:
                 _LOGGER.debug("Error parsing %s: %s", variable_name, e)
             return None
 
-    async def _get_login_token(self, session: aiohttp.ClientSession) -> str:
-        """Get the login token from the router.
+    async def _get_login_status(self, session: aiohttp.ClientSession) -> dict[str, Any]:
+        """Get the login token and session state from the router.
 
         Raises VerizonConnectionError if the router can't be reached, or
         VerizonNoTokenError if the answer has no token.
@@ -300,7 +315,7 @@ class VerizonRouterAPI:
                 f"Could not get login token: No loginToken in response (keys: {keys})"
             )
         _LOGGER.debug("Successfully retrieved login token")
-        return token
+        return data
 
     async def _login(self, session: aiohttp.ClientSession, token: str) -> None:
         """Log in to the router.
@@ -339,6 +354,7 @@ class VerizonRouterAPI:
             ) as response:
                 status = response.status
                 set_cookie = response.headers.get("Set-Cookie", "")
+                body = await response.text(errors="replace") if status == 403 else ""
         except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as err:
             raise VerizonConnectionError(
                 f"Login request failed ({type(err).__name__}: {err})"
@@ -348,6 +364,11 @@ class VerizonRouterAPI:
 
         if status >= 500:
             raise VerizonConnectionError(f"Login failed (router error HTTP {status})")
+
+        if status == 403 and _is_session_limit(body):
+            raise VerizonConnectionError(
+                "Login failed (too many people are logged in to the router)"
+            )
 
         if status == 302:
             match = re.search(r"sysauth=([^;]+)", set_cookie)
@@ -367,8 +388,8 @@ class VerizonRouterAPI:
 
     async def _authenticate(self, session: aiohttp.ClientSession) -> None:
         """Get a login token and log in. Raises a VerizonRouterError subclass."""
-        token = await self._get_login_token(session)
-        await self._login(session, token)
+        status = await self._get_login_status(session)
+        await self._login(session, status["loginToken"])
 
     async def _logout(self, session: aiohttp.ClientSession) -> None:
         """End the router session. Best effort: never raises."""
@@ -560,6 +581,70 @@ class VerizonRouterAPI:
             # Ensure connector is properly closed
             if not connector.closed:
                 await connector.close()
+
+    async def fetch_device_data(self) -> dict[str, Any]:
+        """Fetch only the device and station lists, for frequent polling.
+
+        Stays logged in between calls, so a short interval doesn't log in and
+        out of the router every time. Call close_device_session when done.
+        """
+        if self._device_session is None:
+            self._device_session = aiohttp.ClientSession(
+                connector=aiohttp.TCPConnector(ssl=self._ssl_context),
+                cookie_jar=aiohttp.CookieJar(unsafe=True),
+                timeout=aiohttp.ClientTimeout(total=30),
+            )
+        session = self._device_session
+        try:
+            status = await self._get_login_status(session)
+            if str(status.get("islogin")) != "1":
+                _LOGGER.debug("Logging in for the device list")
+                await self._login(session, status["loginToken"])
+
+            # Not every router has the lists on the same page
+            for page in ("cgi_owl.js", "cgi_basic.js"):
+                async with session.get(
+                    f"{self.router_url}/cgi/{page}",
+                    headers={"Referer": f"{self.router_url}/"},
+                ) as response:
+                    if response.status == 404:
+                        continue
+                    if response.status != 200:
+                        raise VerizonConnectionError(
+                            f"Failed to fetch {page}: {response.status}"
+                        )
+                    content = (await response.read()).decode("utf-8", errors="replace")
+                data = await asyncio.get_running_loop().run_in_executor(
+                    None, self._parse_device_data, content
+                )
+                if "known_devices" in data:
+                    return data
+            raise VerizonRouterError("The router returned no device list")
+        except BaseException:
+            # Start the next poll with a new login
+            await self.close_device_session()
+            raise
+
+    def _parse_device_data(self, content: str) -> dict[str, Any]:
+        """Parse the variables that parse_network_devices reads."""
+        names = {
+            "known_devices": "known_device_list",
+            "station_info": "dump_toplogy_station_info",
+            "topology": "dump_toplogy_map_info",
+        }
+        values = {
+            key: self._parse_js_value(content, name) for key, name in names.items()
+        }
+        return {key: value for key, value in values.items() if value}
+
+    async def close_device_session(self) -> None:
+        """Log out of the session that fetch_device_data keeps. Never raises."""
+        session, self._device_session = self._device_session, None
+        if session is not None:
+            try:
+                await self._logout(session)
+            finally:
+                await session.close()
 
     async def _parse_data(
         self, basic_content: str, owl_content: str | None
