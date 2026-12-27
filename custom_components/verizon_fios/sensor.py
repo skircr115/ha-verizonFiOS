@@ -8,6 +8,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .coordinator import VerizonConfigEntry, VerizonRouterCoordinator
 from .entity import VerizonEntity
+from .processing import enabled_by_default, entity_category
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -67,6 +68,9 @@ class VerizonRouterSensor(VerizonEntity, SensorEntity):
         self._attr_device_class = device_class
         self._attr_icon = icon
         self._attr_state_class = state_class
+        self._attr_entity_category = entity_category(sensor_id)
+        # Only applies when the entity is first registered
+        self._attr_entity_registry_enabled_default = enabled_by_default(sensor_id)
 
     @property
     def available(self) -> bool:

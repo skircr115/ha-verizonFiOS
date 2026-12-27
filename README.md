@@ -155,6 +155,8 @@ If your router's IP address changed and the integration is showing unavailable s
 - Some sensors only appear when devices are connected
 - Device analytics sensors show type/vendor/OS breakdowns as **attributes** (not individual sensors)
 - Extender sensors only appear if extenders are configured
+- Some detail sensors are **disabled** when they are first added: CPU user, system and idle, and the minimum/maximum signal, retries and errors for each band. To turn one on, open it from the device page, click the settings icon and switch on **Enabled**
+- Firmware, uptime, CPU and memory sensors are listed under **Diagnostic** on the device page
 - Network quality sensors (per band) only appear when devices are active on that band
 - A sensor is only created for a value your router or extender actually reports. For example, an extender that doesn't report temperature or (when wired) signal strength gets no sensor for it, rather than one that reads 0. If you upgraded from v1.2.x, a sensor like that may remain as unavailable and can be deleted.
 
