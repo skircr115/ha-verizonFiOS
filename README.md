@@ -184,7 +184,17 @@ logger:
 
 ## Changelog
 
-### v1.5.0 - Current Release
+### v1.5.1 - Current Release
+- ✨ An extender or Wi-Fi band that appears after setup now gets its sensors at the next update, without a reload (#31, #67)
+- ✨ Setting up a CHR30A now says that it isn't supported here and links to [ha-verizon-fios-router](https://github.com/Kombuchelada/ha-verizon-fios-router), the separate integration made for it. The check never sends your password (#66)
+- ⚠️ Firmware, uptime, CPU and memory sensors are now in the **Diagnostic** category. Entity IDs and history are unchanged, but Home Assistant leaves diagnostic sensors out of auto-generated dashboards and out of actions that target a whole device or area (#68)
+- 🧹 On new installs, some detail sensors start disabled: CPU user, system and idle, and each band's minimum/maximum signal, retries and errors. Sensors you already have stay enabled (#68)
+- ✅ Devices using 802.11n on 5 GHz are now counted as WiFi 4 instead of WiFi 5, so those two counts may change slightly (#72)
+- ✅ A device or extender name containing `);` or an escaped apostrophe no longer makes that update lose the device or extender list (#70)
+- 🧪 Tests now run against masked data captured from a real CR1000A and CE1000A, and the test plugin is pinned (#37, #69, #71)
+- ℹ️ No manual steps are needed.
+
+### v1.5.0 (2026-12-24)
 - 🔒 The **Configure** form no longer sends the saved router password back to the browser. The router URL, username and password moved to a new **Reconfigure** option in the integration's ⋮ menu, where a blank password keeps the saved one and a URL that reaches a different router is refused. **Configure** now holds only the update interval. Existing settings are migrated automatically on first start (#58)
 - ⚠️ Friendly names now start with the device name, e.g. "CPU Usage" becomes "Home Router CPU Usage" on a router named "Home Router". Entity IDs on existing installs stay the same, so automations and dashboards that use them keep working. New installs get entity IDs that include the device name, e.g. `sensor.home_router_cpu_usage` (#26, #61)
 - ✅ A sensor whose value is missing from an update (an extender that went offline, or a metric the router stopped reporting) now shows **unavailable** until the value comes back, instead of **unknown**. If an automation checks for `unknown`, check for `unavailable` too (#62)
