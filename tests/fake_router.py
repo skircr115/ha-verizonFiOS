@@ -33,6 +33,7 @@ class FakeRouter:
         self.logout_path: str | None = "/logout.cgi"  # None = no logout endpoint
         self.logout_status = 200
         self.requests: list[tuple[str, str]] = []
+        self.chr30a = False  # True = answer like a CHR30A instead
         self.logins = 0
         self.logouts = 0
         self.url = ""
@@ -46,6 +47,12 @@ class FakeRouter:
             status=self.token_status,
             content_type="application/json",
         )
+
+    async def _chr30a_token(self, request: web.Request) -> web.Response:
+        self.requests.append(("POST", request.path))
+        if not self.chr30a:
+            return web.Response(status=404)
+        return web.json_response({"failedCount": 0})
 
     async def _login(self, request: web.Request) -> web.Response:
         self.requests.append(("POST", request.path))
@@ -82,6 +89,7 @@ class FakeRouter:
             [
                 web.get("/loginStatus.cgi", self._token),
                 web.post("/login.cgi", self._login),
+                web.post("/CRSP/open/getLoginToken", self._chr30a_token),
                 web.get("/cgi/cgi_basic.js", self._basic),
                 web.get("/cgi/cgi_owl.js", self._owl),
             ]

@@ -38,6 +38,7 @@
     },
     "error": {
       "cannot_connect": "Failed to connect to the router. Check the URL and that Home Assistant can reach it.",
+      "chr30a": "This router is a CHR30A, which this integration doesn't support. Use the Verizon Fios Router integration made for it instead: {chr30a_url}",
       "invalid_auth": "The router rejected the username or password.",
       "unknown": "Unexpected error occurred"
     },

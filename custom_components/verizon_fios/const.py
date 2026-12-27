@@ -7,6 +7,9 @@ NAME = "Verizon FiOS Router"
 CONF_ROUTER_URL = "router_url"
 DEFAULT_ROUTER_URL = "https://192.168.1.1"
 
+# The integration for the CHR30A, which has a different web API
+CHR30A_INTEGRATION_URL = "https://github.com/Kombuchelada/ha-verizon-fios-router"
+
 # Default update interval - 4 hours (14400 seconds). Users can change it in the
 # options flow (Configure); this is what they get if they never do.
 UPDATE_INTERVAL = 14400
