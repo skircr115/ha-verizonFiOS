@@ -40,11 +40,14 @@ A comprehensive Home Assistant integration for Verizon FiOS CR1000A and CE1000A 
 
 ### Options
 
-After setup, **Configure** on the integration has one setting:
+After setup, **Configure** on the integration has these settings:
 
 | Option | Default | Range | Description |
 |---|---|---|---|
 | **Update interval (minutes)** | 240 (4 hours) | 5 to 1440 | How often the integration polls the router. See [Update Frequency](#update-frequency). |
+| **Devices to track** | none | any device the router lists | Each device you pick gets a `device_tracker`. See [Presence Tracking](#presence-tracking). |
+| **Tracking interval (seconds)** | 30 | 10 to 600 | How often to check whether the tracked devices are connected. |
+| **Away timeout (seconds)** | 300 | 0 to 3600 | How long a device must be disconnected before it shows as away. |
 
 To change the router URL, username or password, use **Reconfigure** (below).
 
@@ -93,6 +96,22 @@ This integration provides extensive monitoring of your Verizon FiOS network:
 - **WiFi Analytics**: Per-band device counts (main/IoT/guest), WiFi standards (4/5/6/6E)
 - **Mesh Network**: Full extender monitoring with all the same metrics
 - **All SSIDs**: Main, Guest, IoT, IPTV, Backhaul networks
+
+## Presence Tracking
+
+The integration can create a `device_tracker` for devices on your network, to use in presence automations or to link to a person. Nothing is tracked until you choose it: click **Configure** and pick from **Devices to track**.
+
+- **Home and away:** a device is home while the router reports it as active. It goes away only after it has been inactive for the whole **Away timeout**, so a sleeping phone doesn't go away at once. If your phone still does, raise the timeout.
+- **Router unreachable:** trackers show **unavailable**, not away.
+- **Identity:** trackers are tied to the MAC address, so a new IP address or hostname changes nothing. A phone that rotates its private Wi-Fi address looks like a new device each time, so turn rotation off for your home network.
+- **Name:** the name set in the router, or the hostname if there is none.
+- **Attributes:** IP and MAC address, hostname, manufacturer, device type, model, operating system and the time the router last saw the device active. The router fills in type, model and operating system only for devices it recognises. While a device is connected, that time moves in steps of at least 15 minutes to keep your history small. For a device behind another access point, the router can leave that time unchanged for half an hour or more while it is still connected, so use the tracker's state in automations, not this time.
+- **Load on the router:** tracking reads only the page with the device list, on its own interval, and stays logged in between checks. The sensors keep their own **Update interval**.
+- **Stop tracking:** clear the device in **Configure** and its tracker is removed.
+
+### Moving from Quantum Gateway
+
+Home Assistant removes the older kind of device tracker, which its Quantum Gateway integration uses, in [2027.5](https://developers.home-assistant.io/blog/2026/04/20/legacy-device-tracker-deprecation). To switch, pick your devices as above, then remove the `quantum_gateway` entry from `configuration.yaml` and restart. Update automations and people that use the old entities, or rename the new ones to match.
 
 ## Removing the Integration
 

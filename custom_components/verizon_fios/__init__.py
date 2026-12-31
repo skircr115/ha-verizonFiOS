@@ -5,14 +5,16 @@ import logging
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_ROUTER_URL, DOMAIN
+from .const import CONF_ROUTER_URL, CONF_TRACKED_DEVICES, DOMAIN
 from .coordinator import VerizonConfigEntry, VerizonRouterCoordinator
-from .verizon_api import router_id_from_data
 from .extenders import async_migrate_extender_ids
+from .network_devices import parse_network_devices
+from .tracking import VerizonTrackerCoordinator
+from .verizon_api import router_id_from_data
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = [Platform.SENSOR]
+PLATFORMS = [Platform.DEVICE_TRACKER, Platform.SENSOR]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: VerizonConfigEntry) -> bool:
@@ -29,6 +31,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: VerizonConfigEntry) -> b
     entry.runtime_data = coordinator
 
     _async_use_router_id(hass, entry, coordinator.data)
+
+    if entry.options.get(CONF_TRACKED_DEVICES):
+        coordinator.tracker = VerizonTrackerCoordinator(
+            hass, entry, coordinator.api, parse_network_devices(coordinator.data)
+        )
+        # Doesn't raise: if this fails, only the trackers are unavailable
+        await coordinator.tracker.async_refresh()
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

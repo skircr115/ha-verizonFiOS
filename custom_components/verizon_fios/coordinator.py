@@ -19,6 +19,7 @@ from .const import (
     MIN_UPDATE_INTERVAL_MINUTES,
 )
 from .processing import process_router_data
+from .tracking import VerizonTrackerCoordinator
 from .verizon_api import VerizonAuthError, VerizonRouterAPI
 
 _LOGGER = logging.getLogger(__name__)
@@ -54,6 +55,9 @@ class VerizonRouterCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         # Sensor definitions built from the latest successful update; the
         # sensors read their values from here.
         self.processed_data: dict[str, dict] = {}
+
+        # Polls the device list for presence; None while no device is tracked.
+        self.tracker: VerizonTrackerCoordinator | None = None
 
         super().__init__(
             hass,

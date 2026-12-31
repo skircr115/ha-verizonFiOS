@@ -16,14 +16,23 @@ from homeassistant.helpers import selector
 
 from .const import (
     CHR30A_INTEGRATION_URL,
+    CONF_AWAY_TIMEOUT,
     CONF_ROUTER_URL,
+    CONF_TRACKED_DEVICES,
+    CONF_TRACKER_INTERVAL,
     CONF_UPDATE_INTERVAL,
+    DEFAULT_AWAY_TIMEOUT_SECONDS,
     DEFAULT_ROUTER_URL,
+    DEFAULT_TRACKER_INTERVAL_SECONDS,
     DEFAULT_UPDATE_INTERVAL_MINUTES,
     DOMAIN,
+    MAX_AWAY_TIMEOUT_SECONDS,
+    MAX_TRACKER_INTERVAL_SECONDS,
     MAX_UPDATE_INTERVAL_MINUTES,
+    MIN_TRACKER_INTERVAL_SECONDS,
     MIN_UPDATE_INTERVAL_MINUTES,
 )
+from .network_devices import parse_network_devices
 from .verizon_api import (
     VerizonAuthError,
     VerizonConnectionError,
@@ -78,6 +87,22 @@ async def _async_probe(
         _LOGGER.exception("Unexpected error while testing the router connection")
         return "unknown", None
     return None, router_id_from_data(data)
+
+
+def _number(minimum: int, maximum: int, unit: str) -> vol.All:
+    """Return a whole number field."""
+    return vol.All(
+        selector.NumberSelector(
+            selector.NumberSelectorConfig(
+                min=minimum,
+                max=maximum,
+                step=1,
+                unit_of_measurement=unit,
+                mode=selector.NumberSelectorMode.BOX,
+            )
+        ),
+        vol.Coerce(int),
+    )
 
 
 def _is_router_id(unique_id: str | None) -> bool:
@@ -237,7 +262,7 @@ class VerizonFiOSConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class VerizonFiOSOptionsFlow(config_entries.OptionsFlow):
-    """Options for Verizon FiOS Router: the poll interval.
+    """Options for Verizon FiOS Router: poll intervals and tracked devices.
 
     The router URL and credentials are changed with Reconfigure instead.
     """
@@ -249,27 +274,68 @@ class VerizonFiOSOptionsFlow(config_entries.OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
 
+        options = self.config_entry.options
         return self.async_show_form(
             step_id="init",
             data_schema=vol.Schema(
                 {
                     vol.Required(
                         CONF_UPDATE_INTERVAL,
-                        default=self.config_entry.options.get(
+                        default=options.get(
                             CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_MINUTES
                         ),
-                    ): vol.All(
-                        selector.NumberSelector(
-                            selector.NumberSelectorConfig(
-                                min=MIN_UPDATE_INTERVAL_MINUTES,
-                                max=MAX_UPDATE_INTERVAL_MINUTES,
-                                step=1,
-                                unit_of_measurement="min",
-                                mode=selector.NumberSelectorMode.BOX,
-                            )
-                        ),
-                        vol.Coerce(int),
+                    ): _number(
+                        MIN_UPDATE_INTERVAL_MINUTES, MAX_UPDATE_INTERVAL_MINUTES, "min"
                     ),
+                    # A suggested value, not a default: a default would come
+                    # back when the user clears the field.
+                    vol.Optional(
+                        CONF_TRACKED_DEVICES,
+                        description={
+                            "suggested_value": options.get(CONF_TRACKED_DEVICES, [])
+                        },
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=self._device_choices(),
+                            multiple=True,
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required(
+                        CONF_TRACKER_INTERVAL,
+                        default=options.get(
+                            CONF_TRACKER_INTERVAL, DEFAULT_TRACKER_INTERVAL_SECONDS
+                        ),
+                    ): _number(
+                        MIN_TRACKER_INTERVAL_SECONDS, MAX_TRACKER_INTERVAL_SECONDS, "s"
+                    ),
+                    vol.Required(
+                        CONF_AWAY_TIMEOUT,
+                        default=options.get(
+                            CONF_AWAY_TIMEOUT, DEFAULT_AWAY_TIMEOUT_SECONDS
+                        ),
+                    ): _number(0, MAX_AWAY_TIMEOUT_SECONDS, "s"),
                 }
             ),
         )
+
+    def _device_choices(self) -> list[selector.SelectOptionDict]:
+        """Return the router's devices, plus any already tracked."""
+        # Not set while the entry is not loaded
+        coordinator = getattr(self.config_entry, "runtime_data", None)
+        devices = {}
+        if coordinator is not None:
+            devices = parse_network_devices(coordinator.data)
+            if coordinator.tracker is not None:
+                # Polled more often, so it knows newer devices
+                devices |= coordinator.tracker.data
+        labels = {
+            mac: f"{device.label} ({mac})" if device.label != mac else mac
+            for mac, device in devices.items()
+        }
+        for mac in self.config_entry.options.get(CONF_TRACKED_DEVICES, []):
+            labels.setdefault(mac, mac)
+        return [
+            selector.SelectOptionDict(value=mac, label=label)
+            for mac, label in sorted(labels.items(), key=lambda i: i[1].casefold())
+        ]
