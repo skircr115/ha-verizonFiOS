@@ -203,6 +203,14 @@ logger:
 
 ## Changelog
 
+### v1.6.0-beta - Beta
+- ✨ **Device tracking:** pick devices under **Configure** → **Devices to track** and each gets a `device_tracker` that shows home or away. Nothing is tracked by default. See [Presence Tracking](#presence-tracking), which also covers moving from Quantum Gateway before Home Assistant 2027.5 (#34, #74)
+- ✨ While something is tracked, the integration checks the router's device list every 30 seconds (adjustable). The sensors keep their own update interval (#74)
+- ✨ A device shows away after 5 minutes without activity (adjustable), and **unavailable** when the router can't be reached (#74)
+- ✅ A login the router refuses because too many people are logged in no longer asks you to re-enter your password (#74)
+- 🧪 **This is a beta.** The tracking rules are based on logs from two CR1000A routers, but the trackers haven't run in Home Assistant against a real router yet. Please report how they work for you in [the issue tracker](https://github.com/skircr115/ha-verizonFiOS/issues)
+- ℹ️ No manual steps are needed.
+
 ### v1.5.1 - Current Release
 - ✨ An extender or Wi-Fi band that appears after setup now gets its sensors at the next update, without a reload (#31, #67)
 - ✨ Setting up a CHR30A now says that it isn't supported here and links to [ha-verizon-fios-router](https://github.com/Kombuchelada/ha-verizon-fios-router), the separate integration made for it. The check never sends your password (#66)
