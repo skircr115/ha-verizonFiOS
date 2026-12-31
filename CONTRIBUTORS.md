@@ -19,6 +19,10 @@ Contributors who have submitted code, bug fixes, or features:
 
 - **sohampatwardhan** - [@sohampatwardhan](https://github.com/sohampatwardhan)
   - Code review in Discussion #24 that became issues #25 to #38, behind most of the v1.3.0 and v1.4.0 fixes
+- **clandestine-avocado** - [@clandestine-avocado](https://github.com/clandestine-avocado)
+  - Requirements for device tracking, and presence logs from a CR1000A (#34)
+- **PamelaM** - [@PamelaM](https://github.com/PamelaM)
+  - Review of device tracking (#74), and presence logs from a CR1000A with UniFi access points (#34)
 
 ## How to Contribute
 
