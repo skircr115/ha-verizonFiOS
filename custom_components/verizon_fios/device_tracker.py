@@ -112,5 +112,8 @@ class VerizonDeviceTracker(
         """Return the details the base class has no attribute for."""
         return {
             "manufacturer": self._last_device.manufacturer,
+            "device_type": self._last_device.device_type,
+            "model": self._last_device.model,
+            "operating_system": self._last_device.operating_system,
             "last_active": self._last_device.last_active,
         }

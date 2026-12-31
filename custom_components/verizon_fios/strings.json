@@ -64,7 +64,7 @@
           "update_interval": "How often to poll the router, from 5 to 1440 minutes. The default is 240 (4 hours). Shorter intervals put more load on the router.",
           "tracked_devices": "Each device you pick gets a device tracker that shows home or away. Phones that rotate their private Wi-Fi address look like a new device each time, so turn that off for your home network.",
           "tracker_interval": "How often to check whether the tracked devices are connected, from 10 to 600 seconds. The default is 30. Only used while at least one device is tracked.",
-          "away_timeout": "How long a device must be disconnected before it shows as away, from 0 to 3600 seconds. The default is 180. Raise it if sleeping phones show as away."
+          "away_timeout": "How long a device must be disconnected before it shows as away, from 0 to 3600 seconds. The default is 300 (5 minutes). Raise it if sleeping phones show as away."
         }
       }
     }

@@ -26,6 +26,9 @@ class NetworkDevice:
     hostname: str | None = None
     ip_address: str | None = None
     manufacturer: str | None = None
+    device_type: str | None = None
+    model: str | None = None
+    operating_system: str | None = None
     last_active: str | None = None
 
     @property
@@ -78,6 +81,9 @@ def parse_network_devices(data: dict[str, Any] | None) -> dict[str, NetworkDevic
             hostname=_hostname(record.get("hostname"), mac),
             ip_address=_text(record.get("ip")),
             manufacturer=_text(record.get("mac_vendor")),
+            device_type=_text(record.get("dev_class")),
+            model=_text(record.get("device_model")),
+            operating_system=_text(record.get("device_os")),
             last_active=_text(record.get("time_last_active")),
         )
 

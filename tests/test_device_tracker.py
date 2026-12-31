@@ -44,6 +44,9 @@ def known(mac: str = PHONE, activity: int = 1, **fields) -> dict:
         "ip": "192.168.1.50",
         "activity": activity,
         "mac_vendor": "Acme",
+        "dev_class": "Phone",
+        "device_model": "(null)",
+        "device_os": "iOS",
         "time_last_active": "2026-12-27 10:00:00",
         **fields,
     }
@@ -111,6 +114,9 @@ async def test_tracker_state_and_attributes(hass: HomeAssistant, router) -> None
     assert attributes["mac"] == PHONE
     assert attributes["host_name"] == "phone-host"
     assert attributes["manufacturer"] == "Acme"
+    assert attributes["device_type"] == "Phone"
+    assert attributes["model"] is None
+    assert attributes["operating_system"] == "iOS"
     assert attributes["last_active"] == "2026-12-27 10:00:00"
 
 

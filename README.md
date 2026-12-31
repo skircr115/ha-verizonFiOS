@@ -47,7 +47,7 @@ After setup, **Configure** on the integration has these settings:
 | **Update interval (minutes)** | 240 (4 hours) | 5 to 1440 | How often the integration polls the router. See [Update Frequency](#update-frequency). |
 | **Devices to track** | none | any device the router lists | Each device you pick gets a `device_tracker`. See [Presence Tracking](#presence-tracking). |
 | **Tracking interval (seconds)** | 30 | 10 to 600 | How often to check whether the tracked devices are connected. |
-| **Away timeout (seconds)** | 180 | 0 to 3600 | How long a device must be disconnected before it shows as away. |
+| **Away timeout (seconds)** | 300 | 0 to 3600 | How long a device must be disconnected before it shows as away. |
 
 To change the router URL, username or password, use **Reconfigure** (below).
 
@@ -105,7 +105,7 @@ The integration can create a `device_tracker` for devices on your network, to us
 - **Router unreachable:** trackers show **unavailable**, not away.
 - **Identity:** trackers are tied to the MAC address, so a new IP address or hostname changes nothing. A phone that rotates its private Wi-Fi address looks like a new device each time, so turn rotation off for your home network.
 - **Name:** the name set in the router, or the hostname if there is none.
-- **Attributes:** IP and MAC address, hostname, manufacturer and the time the router last saw the device active. While a device is connected, that time moves in steps of at least 15 minutes to keep your history small.
+- **Attributes:** IP and MAC address, hostname, manufacturer, device type, model, operating system and the time the router last saw the device active. The router fills in type, model and operating system only for devices it recognises. While a device is connected, that time moves in steps of at least 15 minutes to keep your history small.
 - **Load on the router:** tracking reads only the page with the device list, on its own interval, and stays logged in between checks. The sensors keep their own **Update interval**.
 - **Stop tracking:** clear the device in **Configure** and its tracker is removed.
 

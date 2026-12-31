@@ -632,10 +632,10 @@ class VerizonRouterAPI:
             "station_info": "dump_toplogy_station_info",
             "topology": "dump_toplogy_map_info",
         }
-        values = {
+        parsed = {
             key: self._parse_js_value(content, name) for key, name in names.items()
         }
-        return {key: value for key, value in values.items() if value}
+        return {key: value for key, value in parsed.items() if value}
 
     async def close_device_session(self) -> None:
         """Log out of the session that fetch_device_data keeps. Never raises."""
